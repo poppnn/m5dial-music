@@ -2,7 +2,8 @@
 // PAUSED), titre et artiste qui glissent au changement de piste, rangée de transport (précédent, lecture / pause
 // dans un disque d'accent, suivant), temps écoulé et restant, aléatoire et répétition (iPhone).
 // Sans téléphone (pages ouvertes depuis l'écran de démarrage) : "Waiting for phone".
-// Voile du volume (toutes les pages où la molette règle le volume) : la page s'assombrit, grand arc blanc et chiffre.
+// Volume (toutes les pages où la molette règle le volume) : l'anneau extérieur montre le volume en blanc le temps du
+// réglage, par-dessus la page (fondu), sans autre écran.
 #include <algorithm>
 #include "pages.h"
 #include "../anim.h"
@@ -59,18 +60,12 @@ void volumeWheel(int detents) {
 float volumeAlpha() { return std::min(1.f, std::max(0.f, volA.x)); }
 bool volumeAnimating() { return volMoving || volA.x > 0; }
 
-void drawVolumeOverlay() {
-  float v = std::min(1.f, std::max(0.f, volS.x));
-  uiValueArc(v, solid(UI_INK), 10, true, UI_INK);
-  uiText("VOLUME", 120, 90, F_CAPTION, UI_INK3);
-  uiText(std::to_string((int)lroundf(v * 100)), 120, 124, F_DISPLAY, UI_INK);
-  uiText("turn to adjust", 120, 158, F_MICRO, UI_INK3);
-}
+void drawVolumeRing(float alpha) { uiValueArc(std::min(1.f, std::max(0.f, volS.x)), solid(UI_INK), 6, alpha); }
 
 static bool draw(float) {
   const int c = 120;
   bool info = linkMode == LINK_AMS || (linkMode == LINK_HID && !m.title.empty());  // HID + Gadgetbridge / PC : titre
-  uiValueArc(linkMode == LINK_NONE ? 0 : arcShown, GRAD, 6, linkMode != LINK_NONE);
+  uiValueArc(linkMode == LINK_NONE ? 0 : arcShown, GRAD);
   tm t;
   if (clockNow(t)) {
     char hm[8];

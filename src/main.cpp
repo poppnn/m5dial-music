@@ -113,9 +113,9 @@ static bool draw(float dt) {
     pushFrame();
     return true;
   }
-  // Voile du volume (pages où la molette règle le volume) et carte de notification : la page dessous s'assombrit.
+  // Carte de notification : la page dessous s'assombrit. Volume : seul l'anneau change (dessiné par-dessus).
   float va = PAGES[page]->wheel == volumeWheel ? volumeAlpha() : 0;
-  float under = pageAlpha * (1 - 0.96f * va) * (1 - 0.8f * toastScrim(now));
+  float under = pageAlpha * (1 - 0.8f * toastScrim(now));
   uiAlpha = under;
   uiBackground();
   bool anim = PAGES[page]->draw(dt);
@@ -125,8 +125,8 @@ static bool draw(float dt) {
     uiPageDots(PAGE_COUNT, pagePos);
   }
   if (va > 0.01f) {
-    uiAlpha = pageAlpha * va;
-    drawVolumeOverlay();
+    uiAlpha = under;
+    drawVolumeRing(va);
   }
   uiAlpha = 1;
   anim |= drawToast(now);

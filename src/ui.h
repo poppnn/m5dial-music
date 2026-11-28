@@ -45,10 +45,10 @@ constexpr Paint GRAD = {0, true};
 void uiBackground();                                  // fond + halo de l'accent venu du haut
 void uiDisc(float x, float y, float r, Paint p, float alpha = 1);  // disque lissé
 void uiRingStroke(float x, float y, float r, float w, uint16_t c, float alpha = 1);  // cercle (trait de largeur w)
-void uiArc(float r, float w, float a0, float sweep, Paint p, float cx = 120, float cy = 120);  // arc à bouts ronds
-// Arc de valeur : piste (surface-2), arc depuis le haut, bouton blanc et halo au bout. value 0..1.
-void uiValueArc(float value, Paint p, float w = 6, bool knob = true, uint16_t glow = 0);
-void uiKnob(float angle, float r, float w, uint16_t glow);  // glow 0 : accent-b
+// Arc à bouts ronds ; alpha < 1 : mêlé à ce qui est déjà dessiné dessous (vraie transparence).
+void uiArc(float r, float w, float a0, float sweep, Paint p, float cx = 120, float cy = 120, float alpha = 1);
+// Arc de valeur : piste (surface-2) et arc depuis le haut, bouts ronds. value 0..1 ; alpha : comme uiArc.
+void uiValueArc(float value, Paint p, float w = 6, float alpha = 1);
 void uiPill(int x, int y, int w, int h, uint16_t fill, uint16_t stroke);
 void uiChip(int y, const char* text, uint16_t dot = 0, uint16_t color = UI_INK2);
 void uiPageDots(int count, int index);
