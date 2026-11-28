@@ -13,7 +13,7 @@ static uint32_t chronoMs() { return chronoAcc + (chronoRun ? millis() - chronoSt
 static bool draw(float) {
   const int c = 120;
   uint32_t ms = chronoMs(), s = ms / 1000;
-  uiValueArc((ms % 60000) / 60000.f, chronoRun ? GRAD : solid(UI_INK2), 6, ms > 0, chronoRun ? 0 : UI_INK3);
+  uiValueArc((ms % 60000) / 60000.f, chronoRun ? GRAD : solid(UI_INK2));
   uiText("STOPWATCH", c, 64, F_CAPTION, UI_INK3);
   char b[16];
   if (s >= 3600) snprintf(b, sizeof(b), "%u:%02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60));

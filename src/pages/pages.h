@@ -26,7 +26,7 @@ void musicVolumePing();                     // le volume vient de changer : anne
 void volumeWheel(int detents);              // molette = volume (pages Musique, Chrono, Système)
 float volumeAlpha();                        // voile du volume : 0 fermé .. 1 ouvert (ressort)
 bool volumeAnimating();
-void drawVolumeOverlay();                   // grand arc blanc et chiffre, par-dessus la page assombrie
+void drawVolumeRing(float alpha);           // anneau extérieur = volume, en fondu par-dessus la page
 
 // Écrans iPhone (notify.cpp) : appel entrant plein écran, notification en surimpression.
 bool drawCall(uint32_t now, const std::string& caller);

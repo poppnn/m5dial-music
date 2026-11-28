@@ -1,5 +1,6 @@
 #include "ui.h"
 #include <algorithm>
+#include <vector>
 #include "display.h"
 #include "settings.h"
 #include "ui_fonts.h"
@@ -57,13 +58,16 @@ void uiDisc(float cx, float cy, float r, Paint p, float alpha) {
   if (p.grad) gradUpdate(); else p.c = uiCol(p.c);
   int y0 = std::max(0, (int)floorf(cy - r - 1)), y1 = std::min(239, (int)ceilf(cy + r + 1));
   int a = (int)(alpha * 256);
+  float in2 = r > 0.5f ? (r - 0.5f) * (r - 0.5f) : 0;  // en deçà : pixel entièrement couvert, pas de racine
   for (int y = y0; y <= y1; y++) {
-    float dy = y + 0.5f - cy, h2 = (r + 1) * (r + 1) - dy * dy;
+    float dy = y + 0.5f - cy, dy2 = dy * dy, h2 = (r + 1) * (r + 1) - dy2;
     if (h2 <= 0) continue;
     int xs = (int)ceilf(sqrtf(h2));
     uint16_t c = paintAt(p, y);
     for (int x = std::max(0, (int)(cx - xs)); x <= std::min(239, (int)(cx + xs)); x++) {
-      float dx = x + 0.5f - cx, cov = r - sqrtf(dx * dx + dy * dy) + 0.5f;
+      float dx = x + 0.5f - cx, d2 = dx * dx + dy2;
+      if (d2 <= in2) { blend(x, y, c, a); continue; }
+      float cov = r - sqrtf(d2) + 0.5f;
       if (cov > 0) blend(x, y, c, cov >= 1 ? a : (int)(cov * a));
     }
   }
@@ -74,6 +78,7 @@ static void annulus(float cx, float cy, float ri, float ro, float a0, float swee
   bool full = sweep >= 359.9f, big = sweep > 180;
   float s0 = a0 * DEG_TO_RAD, s1 = (a0 + sweep) * DEG_TO_RAD;
   float sx = cosf(s0), sy = sinf(s0), ex = cosf(s1), ey = sinf(s1);
+  float in2 = (ri + 0.5f) * (ri + 0.5f), out2 = ro > 0.5f ? (ro - 0.5f) * (ro - 0.5f) : 0;  // pixels pleins
   int y0 = std::max(0, (int)floorf(cy - ro - 1)), y1 = std::min(239, (int)ceilf(cy + ro + 1));
   for (int y = y0; y <= y1; y++) {
     float dy = y + 0.5f - cy, dy2 = dy * dy, o2 = (ro + 1) * (ro + 1) - dy2;
@@ -83,14 +88,14 @@ static void annulus(float cx, float cy, float ri, float ro, float a0, float swee
     int xi = (ri > 1 && i2 > 0) ? (int)floorf(sqrtf(i2)) : -1;  // |dx| < xi : dans le trou, rien à faire
     uint16_t c = paintAt(p, y);
     auto px = [&](int x) {
-      float dx = x + 0.5f - cx, d = sqrtf(dx * dx + dy2);
-      float cov = std::min(ro - d, d - ri) + 0.5f;
-      if (cov <= 0) return;
+      float dx = x + 0.5f - cx, d2 = dx * dx + dy2;
       if (!full) {
         float c1 = sx * dy - sy * dx, c2 = dx * ey - dy * ex;  // à droite du début, à gauche de la fin
         if (big ? (c1 < 0 && c2 < 0) : (c1 < 0 || c2 < 0)) return;
       }
-      blend(x, y, c, cov >= 1 ? alpha : (int)(cov * alpha));
+      if (d2 >= in2 && d2 <= out2) { blend(x, y, c, alpha); return; }  // milieu du trait : pas de racine
+      float d = sqrtf(d2), cov = std::min(ro - d, d - ri) + 0.5f;
+      if (cov > 0) blend(x, y, c, cov >= 1 ? alpha : (int)(cov * alpha));
     };
     int xl = (int)floorf(cx - xo), xr = (int)ceilf(cx + xo);
     if (xi < 0) {
@@ -106,36 +111,22 @@ void uiRingStroke(float x, float y, float r, float w, uint16_t c, float alpha) {
   annulus(x, y, r - w / 2, r + w / 2, 0, 360, solid(uiCol(c)), (int)(alpha * 256));
 }
 
-void uiArc(float r, float w, float a0, float sweep, Paint p, float cx, float cy) {
-  if (sweep <= 0.3f) return;
+void uiArc(float r, float w, float a0, float sweep, Paint p, float cx, float cy, float alpha) {
+  if (sweep <= 0.3f || alpha <= 0) return;
   Paint raw = p;  // uiDisc applique l'opacité lui-même
   if (p.grad) gradUpdate(); else p.c = uiCol(p.c);
-  annulus(cx, cy, r - w / 2, r + w / 2, a0, std::min(sweep, 360.f), p, 256);
+  annulus(cx, cy, r - w / 2, r + w / 2, a0, std::min(sweep, 360.f), p, (int)(alpha * 256));
   if (sweep >= 359.9f) return;
   for (float a : {a0, a0 + sweep}) {  // bouts ronds
     float t = a * DEG_TO_RAD;
-    uiDisc(cx + r * cosf(t), cy + r * sinf(t), w / 2, raw);
+    uiDisc(cx + r * cosf(t), cy + r * sinf(t), w / 2, raw, alpha);
   }
 }
 
-void uiKnob(float angle, float r, float w, uint16_t glow) {
-  float t = angle * DEG_TO_RAD, x = 120 + r * cosf(t), y = 120 + r * sinf(t);
-  uiDisc(x, y, std::max(4.f, w * 0.75f), solid(UI_INK));
-  (void)glow;
-}
-
-void uiValueArc(float value, Paint p, float w, bool knob, uint16_t glow) {
+void uiValueArc(float value, Paint p, float w, float alpha) {
   value = std::min(1.f, std::max(0.f, value));
-  uiRingStroke(120, 120, 112, w, UI_SURFACE2);
-  if (value < 0.002f) return;
-  float sweep = 360 * value, end = -90 + std::min(sweep, 359.9f), t = end * DEG_TO_RAD;
-  float kx = 120 + 112 * cosf(t), ky = 120 + 112 * sinf(t);
-  if (knob) {  // halo sous l'arc : seul le bord extérieur dépasse
-    uint16_t g = glow ? glow : rgb565(ACCENT_RGB[settings.accent][1]);
-    uiDisc(kx, ky, w + 7, solid(g), glow ? 0.25f : 0.45f);
-  }
-  uiArc(112, w, -90, sweep, p);
-  if (knob) uiDisc(kx, ky, std::max(4.f, w * 0.75f), solid(UI_INK));
+  uiRingStroke(120, 120, 112, w, UI_SURFACE2, alpha);
+  if (value >= 0.002f) uiArc(112, w, -90, 360 * value, p, 120, 120, alpha);
 }
 
 // Halo : accent-b mêlé au fond selon la distance à (120, -30) : 32 % au centre, 6 % à mi-rayon (115), 0 à 210.
@@ -156,20 +147,41 @@ void uiBackground() {
       band[k] = __builtin_bswap16(uiCol(mix565(UI_GROUND, b, std::min(0.32f, std::max(0.f, a)))));
     }
   }
+  // Segments par ligne (demi-ligne droite, symétrique) : premier anneau de la ligne, puis x où l'on passe à
+  // l'anneau suivant. Calculés une seule fois (~8 Ko) : ensuite une image ne fait que remplir des segments.
+  static uint16_t rowStart[241];
+  static uint8_t* cuts = nullptr;
+  static uint8_t firstK[240];
+  if (!cuts) {
+    std::vector<uint8_t> v;
+    for (int y = 0; y < 240; y++) {
+      rowStart[y] = v.size();
+      float dy = y + 30.5f, dy2 = dy * dy;
+      int k = std::max(0, (int)((dy - R0) / STEP));
+      firstK[y] = std::min(k, NB);
+      if (dy >= R0 + NB * STEP) { firstK[y] = NB; continue; }
+      float thr = (float)(R0 + (k + 1) * STEP) * (R0 + (k + 1) * STEP);
+      for (int i = 0; i < 120; i++) {
+        float d2 = (i + 0.5f) * (i + 0.5f) + dy2;
+        while (k < NB && d2 > thr) { k++; v.push_back(i); thr = (float)(R0 + (k + 1) * STEP) * (R0 + (k + 1) * STEP); }
+      }
+    }
+    rowStart[240] = v.size();
+    cuts = (uint8_t*)malloc(v.size() + 1);
+    if (cuts) std::copy(v.begin(), v.end(), cuts);
+  }
   const uint16_t g = __builtin_bswap16(uiCol(UI_GROUND));
   uint16_t* buf = (uint16_t*)canvas.getBuffer();
+  if (!cuts) { std::fill(buf, buf + 240 * 240, g); return; }  // mémoire insuffisante : fond uni, sans halo
   for (int y = 0; y < 240; y++) {
     uint16_t* row = buf + y * 240;
-    float dy = y + 30.5f, dy2 = dy * dy;
-    if (dy >= R0 + NB * STEP) { std::fill(row, row + 240, g); continue; }
-    int k = std::max(0, (int)((dy - R0) / STEP));
-    float thr = (float)(R0 + (k + 1) * STEP) * (R0 + (k + 1) * STEP);
-    for (int i = 0; i < 120; i++) {
-      float dx = i + 0.5f, d2 = dx * dx + dy2;
-      while (k < NB && d2 > thr) { k++; thr = (float)(R0 + (k + 1) * STEP) * (R0 + (k + 1) * STEP); }
+    int k = firstK[y], x = 0;
+    for (int j = rowStart[y]; j <= rowStart[y + 1]; j++, k++) {
+      int end = j < rowStart[y + 1] ? cuts[j] : 120;
       uint16_t c = k < NB ? band[k] : g;
-      row[120 + i] = c;
-      row[119 - i] = c;
+      std::fill(row + 120 + x, row + 120 + end, c);
+      std::fill(row + 120 - end, row + 120 - x, c);
+      x = end;
     }
   }
 }
@@ -205,6 +217,7 @@ void uiPageDots(int count, int index) {
 static lgfx::PointerWrapper fontData[F_COUNT];
 static lgfx::VLWfont fontVlw[F_COUNT];
 static bool fontOk[F_COUNT];
+static bool fontAscii[F_COUNT];  // tous les caractères ASCII imprimables présents
 static bool vlwActive = false;
 
 void uiInit() {
@@ -217,10 +230,15 @@ void uiInit() {
     fontData[i].set(data[i], size[i]);
     fontOk[i] = fontVlw[i].loadFont(&fontData[i]);
     if (!fontOk[i]) Serial.printf("UI : police %d non chargée\n", i);
+    uint16_t idx;
+    fontAscii[i] = fontOk[i];
+    for (uint16_t c = 0x20; c < 0x7F && fontAscii[i]; c++) fontAscii[i] = fontVlw[i].getUnicodeIndex(c, &idx);
   }
 }
 
 static bool covers(UiFont f, const std::string& s) {
+  if (fontAscii[f] && std::all_of(s.begin(), s.end(), [](char ch) { return (uint8_t)ch >= 0x20 && (uint8_t)ch < 0x7F; }))
+    return true;
   for (size_t i = 0; i < s.size();) {
     uint8_t b = s[i];
     size_t n = b < 0x80 ? 1 : b < 0xE0 ? 2 : b < 0xF0 ? 3 : 4;
@@ -246,7 +264,25 @@ int uiWidth(const std::string& s, UiFont f) {
   return canvas.textWidth(s.c_str());
 }
 
+static std::string fitRaw(const std::string& s, int maxW, UiFont f);
+
+// Derniers résultats gardés : chaque image redemande les mêmes (titre, artiste, lignes des Réglages), et tronquer
+// mesure le texte des dizaines de fois.
 std::string uiFit(const std::string& s, int maxW, UiFont f) {
+  struct Entry { std::string in, out; int w = -1; UiFont f = F_COUNT; };
+  static Entry cache[16];
+  static uint8_t next = 0;
+  for (const Entry& e : cache)
+    if (e.w == maxW && e.f == f && e.in == s) return e.out;
+  Entry& e = cache[next++ % 16];
+  e.in = s;
+  e.w = maxW;
+  e.f = f;
+  e.out = fitRaw(s, maxW, f);
+  return e.out;
+}
+
+static std::string fitRaw(const std::string& s, int maxW, UiFont f) {
   if (uiWidth(s, f) <= maxW) return s;
   const char* dots = vlwActive ? "\xE2\x80\xA6" : "...";
   std::string t = s;

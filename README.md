@@ -45,10 +45,11 @@ is set in the **Web UI** (Page order); the first one opens after the boot screen
   without a connected Bluetooth device; the WAKE button turns it back on. Both delays are adjustable.
 - Swipe left / right: next / previous track (LED: colour, Stopwatch: reset)
 - Music screen: time of day, NOW PLAYING / PAUSED, title, artist, a **transport row** (⏮, play / pause in an accent
-  disc, ⏭: tap them), elapsed and remaining time, and the progress arc with its knob.
+  disc, ⏭: tap them), elapsed and remaining time, and the progress arc (round ends).
 - iPhone: **shuffle** and **repeat** icons at the bottom (accent = on, a "1" badge = repeat one): tap them to change.
   A tap elsewhere = play / pause.
-- Turning the wheel for the volume dims the page and shows a large white arc with the level (iPhone).
+- Turning the wheel for the volume turns the outer ring white and moves it to the level (iPhone), then it fades
+  back to the page's own ring; no other screen.
 
 ## Calls and notifications (iPhone)
 
@@ -137,7 +138,7 @@ Close the Govee Home app: the bar only accepts one connection.
 ## Interface
 
 The **M5Dial Fluid** design: blue-black ground with a soft glow of the accent from the top, a two-colour accent
-gradient, thin round-capped arcs with a white knob, **Manrope** anti-aliased fonts (SIL Open Font License,
+gradient, thin round-capped arcs, **Manrope** anti-aliased fonts (SIL Open Font License,
 `tools/fonts`), status chips, page dots on the right edge after a swipe, and a curved list in Settings where rows glide
 through a fixed pill.
 

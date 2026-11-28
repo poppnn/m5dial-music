@@ -99,7 +99,7 @@ static bool draw(float dt) {
     drawHueRing(hue, ledOn);
     snprintf(cap, sizeof(cap), "HUE %d\xC2\xB0", (int)lroundf(hue) % 360);
   } else {
-    uiValueArc(ledOn ? briS.x / 100.f : 0, solid(col), 6, ledOn, col);
+    uiValueArc(ledOn ? briS.x / 100.f : 0, solid(col));
     if (ledOn) snprintf(cap, sizeof(cap), "BRIGHTNESS %d %%", (int)lroundf(briS.x));
     else snprintf(cap, sizeof(cap), "LIGHT OFF");
   }
