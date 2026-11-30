@@ -5,61 +5,115 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>M5Dial Music</title>
 <script type="module" src="https://unpkg.com/esp-web-tools@10.1.0/dist/web/install-button.js?module"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap">
 <style>
-  :root { --bg:#f6f5f2; --fg:#1c1c1e; --muted:#6b6b70; --card:#ffffff; --line:#e3e1dc; --accent:#e8590c; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121214; --fg:#f2f2f4; --muted:#a0a0a8; --card:#1c1c1f; --line:#2c2c30; --accent:#ff7a2e; } }
-  :root[data-theme="dark"] { --bg:#121214; --fg:#f2f2f4; --muted:#a0a0a8; --card:#1c1c1f; --line:#2c2c30; --accent:#ff7a2e; }
+  /* Design system M5Dial Fluid : mêmes couleurs que l'écran (src/ui.h), accent Ember en dégradé. */
+  :root { color-scheme:dark; --ground:#0b0b0f; --s1:#17171d; --s2:#23232b; --line:#2e2e38; --ink:#f5f5f7; --ink2:#b3b3be;
+          --ink3:#8a8a97; --ink4:#4b4b56; --a:#ff7a45; --b:#ff2e7e; --on:#0b0b0f; --pos:#32d74b; --neg:#ff453a;
+          --grad:linear-gradient(135deg, var(--a), var(--b)); }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:640px; margin:0 auto; padding:48px 16px; }
-  .dial { width:120px; height:120px; border-radius:50%; margin:0 0 24px; background:#000;
-          border:8px solid var(--line); border-top-color:var(--accent); border-right-color:var(--accent);
-          display:grid; place-items:center; color:#fff; font-size:13px; text-align:center; }
-  h1 { margin:0 0 8px; font-size:28px; letter-spacing:-0.01em; }
-  p.lead { margin:0 0 28px; color:var(--muted); }
-  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:16px; }
-  h2 { margin:0 0 10px; font-size:17px; }
-  ol, ul { margin:0; padding-left:20px; }
+  body { margin:0; color:var(--ink); font:500 16px/1.6 Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+         background:var(--ground) radial-gradient(120% 60% at 50% -10%, rgba(255,46,126,.22), rgba(255,46,126,.04) 55%, transparent 80%) no-repeat; }
+  main { max-width:680px; margin:0 auto; padding:56px 16px 48px; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:28px; margin-bottom:36px; }
+  header .text { flex:1 1 280px; }
+  .dial { width:184px; height:184px; flex:none; border-radius:50%; padding:14px;
+          background:repeating-conic-gradient(#2a2b2f 0deg 2.5deg, #141518 2.5deg 3.6deg); box-shadow:0 20px 50px rgba(0,0,0,.5); }
+  .dial svg { display:block; width:100%; height:100%; border-radius:50%; }
+  .cap { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--ink3); margin:0 0 6px; }
+  .cap.live { color:var(--a); }
+  h1 { margin:0 0 10px; font-size:44px; line-height:1.02; font-weight:800; letter-spacing:-.03em; }
+  p.lead { margin:0; color:var(--ink2); }
+  section { background:var(--s1); border:1px solid var(--line); border-radius:24px; padding:22px 22px 18px; margin-bottom:16px; }
+  h2 { display:flex; align-items:center; gap:12px; margin:0 0 12px; font-size:20px; font-weight:700; letter-spacing:-.01em; }
+  h2 .n { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--grad);
+          color:var(--on); font-size:14px; font-weight:800; }
+  p { margin:0 0 12px; }
+  ol, ul { margin:0 0 12px; padding-left:20px; }
   li + li { margin-top:6px; }
-  esp-web-install-button button[slot="activate"] { font:inherit; font-weight:600; background:var(--accent); color:#fff;
-          border:0; border-radius:10px; padding:12px 20px; min-height:44px; cursor:pointer; }
-  esp-web-install-button button[slot="activate"]:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
-  .muted { color:var(--muted); font-size:14px; }
-  a { color:var(--accent); }
-  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
-  .btn { font:inherit; font-weight:600; border-radius:10px; padding:10px 16px; min-height:44px; cursor:pointer;
-         background:var(--accent); color:#fff; border:0; }
-  .btn.ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
-  .btn:disabled { opacity:.45; cursor:default; }
-  .btn:focus-visible, input[type=file]:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
-  #ba-prev { width:160px; height:160px; border-radius:50%; background:#000; border:6px solid var(--line); display:block; }
-  #ba-prog { width:100%; height:8px; accent-color:var(--accent); }
-  input[type=file] { font:inherit; max-width:100%; }
-  fieldset.fw { border:0; padding:0; margin:0 0 14px; display:flex; flex-wrap:wrap; gap:8px; }
-  fieldset.fw legend { padding:0; margin-bottom:8px; font-weight:600; }
-  fieldset.fw label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--line);
-          border-radius:10px; cursor:pointer; }
-  fieldset.fw label:has(input:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
-  fieldset.fw input { accent-color:var(--accent); margin:0; }
-  fieldset.fw input:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
+  li::marker { color:var(--ink3); }
+  strong { font-weight:700; }
+  code { font:13px ui-monospace, "SF Mono", Menlo, monospace; background:var(--s2); border-radius:6px; padding:1px 6px; }
+  a { color:var(--a); text-underline-offset:3px; }
+  .muted { color:var(--ink3); font-size:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
+  .btn, esp-web-install-button button[slot="activate"] { font:inherit; font-weight:700; border-radius:999px; padding:10px 22px;
+         min-height:44px; cursor:pointer; background:var(--grad); color:var(--on); border:0; transition:transform .15s, filter .15s; }
+  .btn:hover, esp-web-install-button button[slot="activate"]:hover { filter:brightness(1.08); }
+  .btn:active, esp-web-install-button button[slot="activate"]:active { transform:scale(.97); }
+  .btn.ghost { background:var(--s2); color:var(--ink); border:1px solid var(--line); }
+  .btn:disabled { opacity:.4; cursor:default; transform:none; filter:none; }
+  .btn:focus-visible, input:focus-visible, esp-web-install-button button[slot="activate"]:focus-visible,
+  fieldset.fw input:focus-visible + span { outline:2px solid var(--a); outline-offset:3px; }
+  esp-web-install-button { display:inline-block; margin:4px 0 14px; }
+  input[type=text], input[type=password] { font:inherit; color:var(--ink); background:var(--s2); border:1px solid var(--line);
+         border-radius:999px; padding:9px 16px; min-height:44px; flex:1 1 160px; }
+  input[type=file] { font:inherit; font-size:14px; color:var(--ink2); max-width:100%; }
+  input[type=file]::file-selector-button { font:inherit; font-weight:700; color:var(--ink); background:var(--s2);
+         border:1px solid var(--line); border-radius:999px; padding:8px 16px; margin-right:12px; cursor:pointer; }
+  #ba-prev { width:168px; height:168px; border-radius:50%; background:#000; display:block; flex:none;
+             box-shadow:0 0 0 6px var(--s2), 0 0 0 7px var(--line); }
+  #ba-prog { width:100%; height:6px; border:0; border-radius:999px; background:var(--s2); overflow:hidden; appearance:none; }
+  #ba-prog::-webkit-progress-bar { background:var(--s2); }
+  #ba-prog::-webkit-progress-value { background:var(--grad); border-radius:999px; }
+  #ba-prog::-moz-progress-bar { background:var(--grad); border-radius:999px; }
+  fieldset.fw { border:0; padding:0; margin:0 0 12px; display:flex; flex-wrap:wrap; gap:6px; }
+  fieldset.fw legend { padding:0; margin-bottom:8px; font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--ink3); }
+  fieldset.fw label { position:relative; cursor:pointer; }
+  fieldset.fw input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+  fieldset.fw span { display:flex; align-items:center; min-height:44px; padding:0 20px; border-radius:999px; font-weight:700;
+         background:var(--s2); border:1px solid var(--line); color:var(--ink2); transition:background .2s, color .2s; }
+  fieldset.fw input:checked + span { background:var(--grad); border-color:transparent; color:var(--on); }
+  #fw-version { display:inline-flex; align-items:center; gap:8px; padding:3px 12px; border-radius:999px; background:var(--s2);
+         border:1px solid var(--line); font-size:12px; font-weight:700; letter-spacing:.08em; color:var(--ink2); }
+  #fw-version:empty { display:none; }
+  #fw-version::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--pos); }
+  footer { text-align:center; margin-top:28px; }
+  @media (max-width:520px) { h1 { font-size:36px; } .dial { width:152px; height:152px; padding:12px; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="dial" aria-hidden="true">♪</div>
-  <h1>M5Dial Music</h1>
-  <p class="lead">Bluetooth media remote for iPhone, Android and Windows, made for the steering wheel. It also shows the title, artist, progress, time and notifications (iPhone natively, Android with Gadgetbridge, Windows with a small PC app). It drives Govee H7090 LEDs too.</p>
+  <header>
+    <div class="dial" aria-hidden="true">
+      <svg viewBox="0 0 240 240">
+        <defs>
+          <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="232"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="#ff2e7e"/></linearGradient>
+          <radialGradient id="h" gradientUnits="userSpaceOnUse" cx="120" cy="-30" r="210"><stop offset="0" stop-color="#ff2e7e" stop-opacity=".32"/><stop offset=".55" stop-color="#ff2e7e" stop-opacity=".06"/><stop offset="1" stop-color="#ff2e7e" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="240" height="240" fill="#0b0b0f"/><rect width="240" height="240" fill="url(#h)"/>
+        <circle cx="120" cy="120" r="112" fill="none" stroke="#23232b" stroke-width="6"/>
+        <path d="M120 8A112 112 0 0 1 228.2 149" fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round"/>
+        <g font-family="Manrope, system-ui, sans-serif" text-anchor="middle">
+          <text x="120" y="45" fill="#b3b3be" font-size="15" font-weight="600">14:32</text>
+          <text x="120" y="72" fill="#ff7a45" font-size="11" font-weight="700" letter-spacing="1.4">NOW PLAYING</text>
+          <text x="120" y="103" fill="#f5f5f7" font-size="21" font-weight="700">Midnight City</text>
+          <text x="120" y="125" fill="#b3b3be" font-size="15" font-weight="500">M83</text>
+        </g>
+        <path d="M65 154l-9 6 9 6zM73 154l-9 6 9 6zM175 154l9 6-9 6zM167 154l9 6-9 6z" fill="#b3b3be" stroke="#b3b3be" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle cx="120" cy="160" r="23" fill="url(#g)"/>
+        <rect x="113" y="152" width="5" height="16" rx="2" fill="#0b0b0f"/><rect x="122" y="152" width="5" height="16" rx="2" fill="#0b0b0f"/>
+        <text x="120" y="200" fill="#8a8a97" font-family="Manrope, system-ui, sans-serif" font-size="11" font-weight="600" text-anchor="middle">1:11  ·  -2:53</text>
+      </svg>
+    </div>
+    <div class="text">
+      <p class="cap live">M5Stack M5Dial</p>
+      <h1>M5Dial Music</h1>
+      <p class="lead">Bluetooth media remote for iPhone, Android and Windows, made for the steering wheel. It also shows the title, artist, progress, time and notifications (iPhone natively, Android with Gadgetbridge, Windows with a small PC app). It drives Govee H7090 LEDs too.</p>
+    </div>
+  </header>
 
   <section>
-    <h2>1. Install the firmware</h2>
+    <h2><span class="n">1</span>Install the firmware</h2>
     <p>One firmware per platform, so the M5Dial only runs what you use. Plug the M5Dial in over USB-C, pick your platform, click the button and pick its serial port.</p>
     <fieldset class="fw">
       <legend>Firmware for</legend>
-      <label><input type="radio" name="fw" value="manifest.json" checked> iPhone</label>
-      <label><input type="radio" name="fw" value="manifest-android.json"> Android</label>
-      <label><input type="radio" name="fw" value="manifest-windows.json"> Windows</label>
+      <label><input type="radio" name="fw" value="manifest.json" checked><span>iPhone</span></label>
+      <label><input type="radio" name="fw" value="manifest-android.json"><span>Android</span></label>
+      <label><input type="radio" name="fw" value="manifest-windows.json"><span>Windows</span></label>
     </fieldset>
-    <p class="muted" id="fw-version">Firmware version: …</p>
+    <p><span id="fw-version"></span></p>
     <esp-web-install-button id="fw-install" manifest="manifest.json">
       <button slot="activate">Install on the M5Dial</button>
       <span slot="unsupported">Your browser does not support Web Serial: use Chrome or Edge on a computer.</span>
@@ -70,7 +124,7 @@
   </section>
 
   <section>
-    <h2>2. Pair your device</h2>
+    <h2><span class="n">2</span>Pair your device</h2>
     <ul>
       <li><strong>iPhone</strong>: Settings → Bluetooth → <strong>M5Dial Music</strong>, then accept pairing and "Share System Notifications". Controls, track info, time, calls and notifications.</li>
       <li><strong>Android</strong> (Android firmware): Settings → Connected devices → Pair new device → <strong>Bangle.js M5Dial</strong> (Gadgetbridge only recognises watch names). That gives the controls. For track info, time, calls and notifications, install <a href="https://gadgetbridge.org/">Gadgetbridge</a> (free, F-Droid), tap + and add <strong>Bangle.js M5Dial</strong>, then allow notification access.</li>
@@ -81,7 +135,7 @@
   </section>
 
   <section>
-    <h2>3. Controls</h2>
+    <h2><span class="n">3</span>Controls</h2>
     <ul>
       <li>Turn the wheel: volume − / +</li>
       <li>Press the wheel or tap the screen: play / pause</li>
@@ -95,22 +149,22 @@
       <li>No phone connected: press, tap or swipe the waiting screen to open the pages anyway (LEDs, stopwatch...)</li>
       <li>Stopwatch: press = start / pause, swipe left or right = reset</li>
       <li>Clock: time and date</li>
-      <li>Settings: turn = choose, press = edit then done: wheel, delays, day / night / auto brightness from the iPhone time, notifications (off / sender / full), accent colour, paired devices</li>
+      <li>Settings: turn = choose, press = edit then done: wheel, delays, day / night / auto brightness from the iPhone time, notifications (off / sender / full), accent (Ember, Ocean, Lime, Gold, Rose, Mono), paired devices</li>
     </ul>
   </section>
 
   <section>
-    <h2>4. Govee H7090 LEDs</h2>
+    <h2><span class="n">4</span>Govee H7090 LEDs</h2>
     <ul>
       <li>On the LED page, the M5Dial finds and connects to the H7090 bar by itself.</li>
       <li>Wheel: brightness · Press: on / off · Swipe left / right: colour · Short hold (0.6 s): the wheel switches to hue (colour wheel), and back</li>
-      <li>Bottom line: <strong>Connected</strong> in green or <strong>Disconnected</strong> in red</li>
+      <li>Status chip under the colour: <strong>Connected</strong> (green dot) or <strong>Disconnected</strong> (red dot)</li>
     </ul>
     <p class="muted">Close the Govee Home app on your phone: the bar only accepts one connection at a time.</p>
   </section>
 
   <section>
-    <h2>5. Steering wheel mount</h2>
+    <h2><span class="n">5</span>Steering wheel mount</h2>
     <p>Made for the <strong>OMP Corsica</strong> wheel, ref. <strong>OD0-1954</strong> (suede, black / blue spokes, Ø 350 mm, 95 mm dish): <a href="https://www.ompracing.com/p/corsica-steering-wheel-suede/">ompracing.com</a>. The M5Dial sits between the bottom and right spokes, one M5 screw in each spoke's Ø 16 hole nearest the hub.</p>
     <p><strong>Print</strong> (PETG or ASA, 4 perimeters, 30–40 % infill):</p>
     <ul>
@@ -136,8 +190,8 @@
   </section>
 
   <section>
-    <h2>6. Boot image or GIF (optional)</h2>
-    <p>Shown while the M5Dial waits for the phone, full screen behind the spinning ring. Plug the M5Dial in over USB-C (firmware 1.1 or later, installed with the button above), pick a picture or an animated GIF, then send it.</p>
+    <h2><span class="n">6</span>Boot image or GIF (optional)</h2>
+    <p>Shown full screen while the M5Dial waits for the phone, with its texts drawn over it. Plug the M5Dial in over USB-C (firmware 1.1 or later, installed with the button above), pick a picture or an animated GIF, then send it.</p>
     <input type="file" id="ba-file" accept="image/*,.gif" aria-label="Boot image or GIF">
     <div class="row">
       <canvas id="ba-prev" width="240" height="240" aria-label="Preview on the round screen"></canvas>
@@ -152,7 +206,7 @@
   </section>
 
   <section>
-    <h2>7. Wireless updates (optional)</h2>
+    <h2><span class="n">7</span>Wireless updates (optional)</h2>
     <p><strong>Web UI from the phone</strong>: on the M5Dial, Settings → Web UI, press twice, pick the hotspot, then open the address it shows in the phone's browser: every setting, page order, LEDs, hotspot, export / import of the config file, paired devices and the boot image or GIF, without a computer.</p>
     <p>The M5Dial can update itself through your phone's hotspot, no computer needed: on the M5Dial, <strong>Settings → Update</strong>, press twice, pick your hotspot in the list and type its password with the wheel (turn = character, press = add, hold = done). It is saved for next time. Optional: you can also send the hotspot name and password from here over USB-C.</p>
     <div class="row">
@@ -165,7 +219,7 @@
   </section>
 
   <section>
-    <h2>8. Roadmap</h2>
+    <h2><span class="n">8</span>Roadmap</h2>
     <ul>
       <li>Print and fit the new mount, battery shell and lid on the wheel.</li>
       <li>Check the Android firmware with Gadgetbridge and the Windows firmware with the PC app.</li>
@@ -175,7 +229,7 @@
     </ul>
   </section>
 
-  <p class="muted">Source code: <a href="https://github.com/poppnn/m5dial-music">github.com/poppnn/m5dial-music</a></p>
+  <footer class="muted">Source code: <a href="https://github.com/poppnn/m5dial-music">github.com/poppnn/m5dial-music</a></footer>
 </main>
 <script>
   // Version écrite dans les manifestes par le CI (même numéro que la page System du M5Dial). Le bouton installe
@@ -185,7 +239,7 @@
     document.getElementById("fw-install").setAttribute("manifest", manifest);
     fetch(manifest, { cache: "no-store" })
       .then(r => r.json())
-      .then(m => { fwVersion.textContent = "Firmware version: v" + m.version; })
+      .then(m => { fwVersion.textContent = "Firmware v" + m.version; })
       .catch(() => { fwVersion.textContent = ""; });
   }
   document.querySelectorAll('input[name="fw"]').forEach(r => r.addEventListener("change", () => pickFirmware(r.value)));
