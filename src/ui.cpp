@@ -67,6 +67,25 @@ void uiDisc(float cx, float cy, float r, Paint p, float alpha) {
   }
 }
 
+// Halo en fondu : opacité alpha au rayon r0, nulle à r1, en courbe douce (pas de bord visible). Rien sous r0 : le
+// disque posé ensuite le couvre.
+void uiGlow(float cx, float cy, float r0, float r1, uint16_t col, float alpha) {
+  col = uiCol(col);
+  int y0 = std::max(0, (int)floorf(cy - r1)), y1 = std::min(239, (int)ceilf(cy + r1));
+  float in2 = r0 * r0, out2 = r1 * r1, k = 1 / (r1 - r0);
+  for (int y = y0; y <= y1; y++) {
+    float dy = y + 0.5f - cy, dy2 = dy * dy;
+    if (dy2 >= out2) continue;
+    int xs = (int)ceilf(sqrtf(out2 - dy2));
+    for (int x = std::max(0, (int)(cx - xs)); x <= std::min(239, (int)(cx + xs)); x++) {
+      float dx = x + 0.5f - cx, d2 = dx * dx + dy2;
+      if (d2 < in2 || d2 >= out2) continue;
+      float f = 1 - (sqrtf(d2) - r0) * k;
+      blend(x, y, col, (int)(alpha * f * f * 256));
+    }
+  }
+}
+
 // Anneau entre ri et ro, limité à l'arc [a0, a0 + sweep] (degrés, sens horaire) ; bords radiaux lissés.
 static void annulus(float cx, float cy, float ri, float ro, float a0, float sweep, const Paint& p, int alpha) {
   bool full = sweep >= 359.9f, big = sweep > 180;
