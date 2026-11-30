@@ -214,16 +214,11 @@ void uiChip(int y, const char* text, uint16_t dot, uint16_t color) {
   uiText(t, x + 12 + (dot ? 12 : 0), y + 1, F_CAPTION, color, middle_left);
 }
 
+// Repère de page à droite : même rail que le repère de défilement des menus (uiPicker), en miroir ; en haut = 1re page.
 void uiPageDots(int count, int index) {
-  for (int i = 0; i < count; i++) {
-    float a = (i - (count - 1) / 2.f) * 7 * DEG_TO_RAD, x = 120 + 104 * cosf(a), y = 120 + 104 * sinf(a);
-    if (i == index) {
-      float tx = -sinf(a) * 3.5f, ty = cosf(a) * 3.5f;
-      canvas.drawWideLine(x - tx, y - ty, x + tx, y + ty, 2.5f, uiCol(UI_INK));
-    } else {
-      uiDisc(x, y, 2.2f, solid(UI_INK4));
-    }
-  }
+  if (count < 2) return;
+  uiArc(108, 3, 338, 44, solid(UI_SURFACE2));
+  uiArc(108, 3, 338 + 44.f * index / (count - 1) - 3, 6, solid(UI_INK2));
 }
 
 // ---------- texte ----------
