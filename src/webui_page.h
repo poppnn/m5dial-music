@@ -65,8 +65,6 @@ const msg=t=>$("msg").textContent=t;
 const ACC=[["#ff7a45","#ff2e7e"],["#3ee0ff","#4a6dff"],["#d4ff4a","#2fe39a"],["#ffd84a","#ff8f3d"],["#ffb3c2","#ff4d6d"],["#ffffff","#9d9dab"]];
 const accent=i=>{const c=ACC[i]||ACC[0];document.documentElement.style.setProperty("--a",c[0]);document.documentElement.style.setProperty("--b",c[1])};
 const opts={encSteps:[[1,"1 pulse"],[2,"2 pulses"],[3,"3 pulses"],[4,"4 pulses"]],
-dimAfterS:[[0,"Never"],[10,"10 s"],[20,"20 s"],[30,"30 s"],[60,"60 s"],[120,"120 s"]],sleepAfterMin:[[0,"Never"],[5,"5 min"],[10,"10 min"],[20,"20 min"],[30,"30 min"],[60,"60 min"]],
-briDay:[10,20,30,40,50,60,70,80,90,100].map(v=>[v,v+" %"]),briNight:[5,10,15,20,30,40,50].map(v=>[v,v+" %"]),
 briMode:[[0,"Day"],[1,"Night"],[2,"Auto"]],nightFrom:[...Array(24).keys()].map(h=>[h,h+":00"]),nightTo:[...Array(24).keys()].map(h=>[h,h+":00"]),
 notifMode:[[0,"Off"],[1,"Sender"],[2,"Full"]],haptic:[[1,"On"],[0,"Off"]]};
 const names={encSteps:"Wheel",dimAfterS:"Dim after",sleepAfterMin:"Power off",briDay:"Day level",briNight:"Night level",
@@ -78,6 +76,8 @@ function row(parent,text,el){const l=document.createElement("label");l.append(te
 function render(){
  $("fw").textContent="Firmware v"+cfg.firmware;const set=$("set");set.textContent="";
  opts.accent=cfg.accents.map((n,i)=>[i,n]);
+ const unit={dimAfterS:" s",sleepAfterMin:" min",briDay:" %",briNight:" %"};  // listes du M5Dial (src/settings.h)
+ for(const k in unit)opts[k]=cfg.opts[k].map(v=>[v,v?v+unit[k]:"Never"]);
  for(const k in names)row(set,names[k],sel(k,opts[k]));accent(cfg.accent);$("f_accent").onchange=e=>accent(+e.target.value);
  const led=$("led");led.textContent="";
  row(led,"Colour",sel("ledColor",cfg.ledColors.map((n,i)=>[i,n])));
@@ -102,7 +102,7 @@ function gather(){const o={};for(const k in names)o[k]=+$("f_"+k).value;o.ledCol
 async function save(extra){try{await post("/config",JSON.stringify({...gather(),...extra}),"application/json");msg("Saved.")}catch(e){msg("Refused: "+e.message)}}
 $("save").onclick=$("save2").onclick=$("save4").onclick=()=>save({});
 $("save3").onclick=()=>{const w={wifiSsid:$("ssid").value};if($("pass").value)w.wifiPass=$("pass").value;save(w).then(()=>$("pass").value="")};
-$("exp").onclick=()=>{const c={...cfg};for(const k of["accents","ledColors","devices","bootCapacity","pages"])delete c[k];
+$("exp").onclick=()=>{const c={...cfg};for(const k of["accents","ledColors","opts","devices","bootCapacity","pages"])delete c[k];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,1)],{type:"application/json"}));a.download="m5dial-config.json";a.click()};
 $("impb").onclick=()=>$("imp").click();
 $("imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const c=JSON.parse(await f.text());delete c.firmware;

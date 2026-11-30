@@ -22,6 +22,11 @@ enum : uint8_t { NOTIF_OFF, NOTIF_SENDER, NOTIF_FULL };
 extern const uint32_t ACCENT_RGB[][2];  // préréglages d'accent : début et fin du dégradé (RGB 8 bits)
 extern const char* const ACCENT_NAMES[];
 extern const int ACCENT_COUNT;
+// Choix des réglages à liste : page Réglages, Web UI (envoyés par /config) ; un import n'accepte que ceux-là.
+static const uint16_t DIM_OPTS[] = {0, 10, 20, 30, 60, 120};   // s
+static const uint16_t SLEEP_OPTS[] = {0, 5, 10, 20, 30, 60};   // min
+static const uint8_t BRI_DAY_OPTS[] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
+static const uint8_t BRI_NIGHT_OPTS[] = {5, 10, 15, 20, 30, 40, 50};
 
 void settingsLoad();
 void settingsSave();

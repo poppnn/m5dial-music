@@ -1,5 +1,7 @@
 // Page Réglages (design M5Dial Fluid, sélecteur courbé) : molette = choisir une ligne (les lignes glissent avec un
 // ressort) ; appui = modifier (molette = valeur, enregistrée aussitôt), appui = terminer. Lignes "Mise à jour", "Oublier" / "Tout effacer" : premier appui = confirmation, second = action.
+// Quitter la page annule une édition ou une confirmation en cours.
+#include <vector>
 #include "pages.h"
 #include "../anim.h"
 #include "../ble_phone.h"
@@ -12,10 +14,6 @@
 enum { IT_ENC, IT_DIM, IT_SLEEP, IT_BRI_DAY, IT_BRI_NIGHT, IT_MODE, IT_NIGHT_FROM, IT_NIGHT_TO, IT_NOTIF, IT_ACCENT, IT_HAPTIC, IT_VALUES,
        IT_UPDATE = IT_VALUES, IT_WEBUI, IT_DEV0 };  // puis les appareils
 
-static const uint16_t DIM_OPTS[] = {0, 10, 20, 30, 60, 120};   // s
-static const uint16_t SLEEP_OPTS[] = {0, 5, 10, 20, 30, 60};   // min
-static const uint8_t BRI_DAY_OPTS[] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
-static const uint8_t BRI_NIGHT_OPTS[] = {5, 10, 15, 20, 30, 40, 50};
 #define COUNT(a) (int)(sizeof(a) / sizeof(a[0]))
 
 static int sel = 0;
@@ -96,12 +94,22 @@ static const char* LABELS[IT_VALUES] = {"Wheel", "Dim after", "Power off", "Day 
                                         "Click"};
 
 // Lignes : réglages, "Mise à jour", puis un "Oublier" par appareil appairé, puis "Tout effacer" (s'il y en a).
-static int itemCount() {
-  int bonds = NimBLEDevice::getNumBonds();
-  return IT_DEV0 + (bonds ? bonds + 1 : 1);
-}
+static int itemCount(int bonds) { return IT_DEV0 + (bonds ? bonds + 1 : 1); }
 
 static Spring scrollS;
+// Hotspot et noms des appareils : lus dans la NVS (flash) au plus une fois par seconde, pas à chaque image.
+static std::string wifiName;
+static std::vector<std::pair<std::string, std::string>> devs;  // adresse, nom affiché
+
+static void readNames() {
+  std::string ssid, pass;
+  wifiName = wifiLoad(ssid, pass) ? ssid : "Wi-Fi\xE2\x80\xA6";
+  devs.clear();
+  for (int i = 0; i < NimBLEDevice::getNumBonds(); i++) {
+    std::string a = NimBLEDevice::getBondedAddress(i).toString(), name = bondName(a);
+    devs.push_back({a, name.empty() ? a.substr(9) : name});
+  }
+}
 
 static PickRow rowAt(int i, int bonds, const std::string& peer) {
   PickRow r;
@@ -111,9 +119,8 @@ static PickRow rowAt(int i, int bonds, const std::string& peer) {
     valueText(i, val, sizeof(val));
     r.value = val;
   } else if (i == IT_UPDATE) {  // partage de connexion enregistré (choisi à la molette ou depuis le web flasher)
-    std::string ssid, pass;
     r.label = "Update";
-    r.value = wifiLoad(ssid, pass) ? ssid : "Wi-Fi\xE2\x80\xA6";
+    r.value = wifiName;
   } else if (i == IT_WEBUI) {  // réglages, image de démarrage... depuis le navigateur du téléphone
     r.label = "Web UI";
     r.value = "Phone";
@@ -121,10 +128,9 @@ static PickRow rowAt(int i, int bonds, const std::string& peer) {
     r.label = "Devices";
     r.value = "None";
   } else if (i - IT_DEV0 < bonds) {  // un appareil appairé
-    std::string a = NimBLEDevice::getBondedAddress(i - IT_DEV0).toString(), name = bondName(a);
     r.label = "Forget";
-    r.value = name.empty() ? a.substr(9) : name;
-    if (a == peer) r.valueColor = UI_POSITIVE;  // appareil connecté
+    r.value = devs[i - IT_DEV0].second;
+    if (devs[i - IT_DEV0].first == peer) r.valueColor = UI_POSITIVE;  // appareil connecté
   } else {
     r.label = "Erase all";
     snprintf(val, sizeof(val), "%d device%s", bonds, bonds > 1 ? "s" : "");
@@ -134,7 +140,17 @@ static PickRow rowAt(int i, int bonds, const std::string& peer) {
 }
 
 static bool draw(float dt) {
-  int n = itemCount(), bonds = NimBLEDevice::getNumBonds();
+  // Une image s'est faite sans cette page (autre page, appel, écran de démarrage) : la page a été quittée. Sinon, au
+  // retour, le premier appui ou tap lançait "Tout effacer" (ou Oublier, Update...) confirmé bien avant.
+  static uint32_t prevFrame = 0, readAt = 0;
+  if (frameNo != prevFrame + 1) editing = confirming = false;
+  prevFrame = frameNo;
+  uint32_t now = millis();
+  if (!readAt || now - readAt > 1000 || (int)devs.size() != NimBLEDevice::getNumBonds()) {  // ou appairage, oubli
+    readNames();
+    readAt = now;
+  }
+  int bonds = devs.size(), n = itemCount(bonds);  // la liste lue, pas celle du moment : rowAt indexe devs
   if (sel >= n) sel = n - 1;
   std::string peer = connectedPeer();
   bool moving = scrollS.step(sel, dt, 280, 26);
@@ -149,7 +165,7 @@ static void wheel(int detents) {
   if (editing) {
     setOpt(sel, constrain(optIndex(sel) + detents, 0, optCount(sel) - 1));
   } else {
-    sel = constrain(sel + detents, 0, itemCount() - 1);
+    sel = constrain(sel + detents, 0, itemCount(devs.size()) - 1);
   }
 }
 

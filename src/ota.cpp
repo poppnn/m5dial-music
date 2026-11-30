@@ -260,7 +260,8 @@ static void joinWifi() {
       if (!hasSaved || nets[c] != saved || pass != savedPass) wifiSave(nets[c].c_str(), pass.c_str());
       return;
     }
-    if (nets[c] == saved) hasSaved = false;  // mot de passe enregistré refusé : on le redemandera
+    // Échec avec le mot de passe enregistré : redemandé. Pas après un retour volontaire (hotspot lent à répondre).
+    if (nets[c] == saved && err != "Cancelled") hasSaved = false;
     show("No Wi-Fi", nets[c], -1, err);
     delay(2500);
   }
