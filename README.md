@@ -170,22 +170,8 @@ quality and then the frame count by itself if it does not fit, and the M5Dial st
 (`bootanim`, 1.9 MB, `partitions.csv`: the rest holds two 3 MB app slots for the over-the-air update); it is then
 shown full screen **in the background** while waiting for the phone: the texts are drawn over
 it (no cropping needed). "Remove the boot image" goes back to the logo. This needs firmware 1.1 or later
-installed with the web flasher's full install (it adds the partition; settings are kept).
-
-To build your own logo into the firmware instead (PNG or BMP, ideally on a transparent or black background):
-
-```bash
-pip install pillow
-python tools/png2logo.py my_logo.png
-```
-
-The script scales the image to 150 × 130 max, converts it to RGB565 and writes `src/logo.h` (stored in flash, not
-RAM). Then rebuild (`pio run -t upload`). To go back to the neutral logo: `git checkout src/logo.h`.
-
-Example, your car brand logo (here Nissan): brand logos are trademarks, so they are not included in this repo.
-Download the logo (e.g. `Nissan_2020_logo.svg` on Wikimedia Commons), export it as a **white on transparent**
-PNG (Inkscape or any SVG → PNG converter, ~600 px wide), then `python tools/png2logo.py nissan_white.png`. Keep
-that `logo.h` to yourself (do not publish it).
+installed with the web flasher's full install (it adds the partition; settings are kept). The image stays through
+firmware updates.
 
 ## Steering wheel mount (3D printed)
 
