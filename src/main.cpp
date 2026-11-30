@@ -73,8 +73,8 @@ static float pageOffset(uint32_t now) {
   pageAlpha = 1;
   if (!pageDir) return 0;
   uint32_t t = now - pageStart;
-  if (t < PAGE_OUT_MS) {
-    float e = easeInCubic(t / (float)PAGE_OUT_MS);
+  if (t < PAGE_OUT_MS) {  // part tout de suite (easeOut) : un départ lent (easeIn) se sentait comme un retard
+    float e = easeOutCubic(t / (float)PAGE_OUT_MS);
     pageAlpha = 1 - e;
     return pageDir * 36.f * e;
   }
