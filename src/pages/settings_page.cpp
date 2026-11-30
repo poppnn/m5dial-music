@@ -14,10 +14,6 @@
 enum { IT_ENC, IT_DIM, IT_SLEEP, IT_BRI_DAY, IT_BRI_NIGHT, IT_MODE, IT_NIGHT_FROM, IT_NIGHT_TO, IT_NOTIF, IT_ACCENT, IT_HAPTIC, IT_VALUES,
        IT_UPDATE = IT_VALUES, IT_WEBUI, IT_DEV0 };  // puis les appareils
 
-static const uint16_t DIM_OPTS[] = {0, 10, 20, 30, 60, 120};   // s
-static const uint16_t SLEEP_OPTS[] = {0, 5, 10, 20, 30, 60};   // min
-static const uint8_t BRI_DAY_OPTS[] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
-static const uint8_t BRI_NIGHT_OPTS[] = {5, 10, 15, 20, 30, 40, 50};
 #define COUNT(a) (int)(sizeof(a) / sizeof(a[0]))
 
 static int sel = 0;
