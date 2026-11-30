@@ -117,7 +117,7 @@ static void sendJson(int code, const std::string& body) {
 static void onUpload() {  // image de démarrage : écrite dans la partition au fil de la réception
   HTTPUpload& u = server->upload();
   lastReq = millis();
-  if (u.status == UPLOAD_FILE_START) bootOk = bootAnimBegin(server->arg("n").toInt());
+  if (u.status == UPLOAD_FILE_START) bootOk = !otaBusy && bootAnimBegin(server->arg("n").toInt());  // 8 Ko de RAM
   else if (u.status == UPLOAD_FILE_WRITE) bootOk = bootOk && bootAnimWrite(u.buf, u.currentSize);
   else if (u.status == UPLOAD_FILE_END) { bool e = bootAnimEnd(); bootOk = bootOk && e; }
   else if (u.status == UPLOAD_FILE_ABORTED) { bootAnimEnd(); bootOk = false; }
@@ -148,6 +148,9 @@ void webuiRun() {
   web.on("/boot/clear", HTTP_POST, [] { bootAnimClear(); sendJson(200, "{}"); });
   // Mise à jour : vérifier (version publiée), puis installer ; l'écran du M5Dial est relayé par /ota/status.
   web.on("/ota/check", HTTP_POST, [] {
+    // Pendant une installation (page rechargée) : 2e connexion TLS à côté du téléchargement (pas de PSRAM), et ce
+    // serveur rappelé depuis l'un de ses propres gestionnaires par l'attente entre deux essais.
+    if (otaBusy) return sendJson(409, "{\"error\":\"updating\"}");
     std::string err = otaLatest(otaVer);
     if (!err.empty()) { otaVer.clear(); return sendJson(502, "{\"error\":" + jsonStr(err) + "}"); }
     sendJson(200, "{\"current\":" + jsonStr(FW_VERSION) + ",\"latest\":" + jsonStr(otaVer) + "}");
