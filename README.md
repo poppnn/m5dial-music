@@ -335,18 +335,20 @@ pio run -e m5dial -t upload    # iPhone ; -e android or -e windows for the other
 
 To do next (owner's list):
 
-- [ ] Print the new mount, battery shell and lid; check the bayonet and lid clicks, the 38 mm bridge of the shell
-      top and the thin low end of the pads (0.2 mm).
-- [ ] Mount it on the wheel, turn lock to lock, check the stalks and that the shell clears the bottom spoke.
+- [x] Print the new mount, battery shell and lid; bayonet and lid clicks, 38 mm bridge of the shell top, thin low
+      end of the pads: all fine.
+- [x] Mount it on the wheel, lock to lock: the stalks and the bottom spoke are clear.
+- [x] Print the flatter nut caps and the dummy cap.
+- [x] Release **v1.2.0** (three firmwares, M5Dial Fluid interface).
 - [ ] Test the **Android** firmware with Gadgetbridge (does it accept "Bangle.js M5Dial", track info, notifications,
       calls).
 - [ ] Test the **Windows** firmware with the PC app (`tools/windows`).
 - [ ] Boot GIF: try a GIF again (decoded by the page now) and, if it still fails, send the message shown under the buttons.
 - [ ] Publish the print files on **MakerWorld** and add the link here and on the web flasher.
 - [ ] Add photos to `docs/img/` (wheel, pages, mount).
-- [ ] Release **v1.2.0** (three firmwares) once Android and Windows are checked.
-- [ ] Print the flatter nut caps and the dummy cap.
 - [ ] Later: battery level (needs a voltage divider to an ADC pin).
+- [ ] Later: **ENV III** sensor (temperature, humidity, pressure) on the Port A connector.
+- [ ] Later: **IMU** (motion sensor), e.g. to keep the screen upright or detect bumps.
 
 ## License
 
