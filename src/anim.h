@@ -17,8 +17,9 @@ struct Spring {
   float x = 0, v = 0;
   bool step(float target, float dt, float k = 260, float c = 26) {
     if (dt > 0.05f) dt = 0.05f;
-    v += (k * (target - x) - c * v) * dt;
-    x += v * dt;
+    // Pas de 8 ms au plus : en un seul pas, un ressort raide (volume : k 900, c 60) diverge dès ~28 ms par image
+    int n = (int)ceilf(dt / 0.008f);
+    for (float h = dt / n; n-- > 0;) { v += (k * (target - x) - c * v) * h; x += v * h; }
     if (fabsf(target - x) < 1e-3f && fabsf(v) < 1e-2f) { x = target; v = 0; return false; }
     return true;
   }
