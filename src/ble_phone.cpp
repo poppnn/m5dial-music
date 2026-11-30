@@ -70,8 +70,10 @@ static void onEntityUpdate(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, 
   } else if (d[0] == ENT_QUEUE && (d[1] == QUEUE_SHUFFLE || d[1] == QUEUE_REPEAT)) {
     (d[1] == QUEUE_SHUFFLE ? media.shuffle : media.repeat) = atoi(v.c_str());
   } else if (d[0] == ENT_PLAYER && d[1] == PLAYER_VOLUME) {
-    media.volume = atof(v.c_str());
-    volPing = true;
+    if (!v.empty()) {  // vide : aucun lecteur, le volume reste inconnu
+      media.volume = atof(v.c_str());
+      volPing = true;
+    }
   } else if (d[0] == ENT_PLAYER && d[1] == PLAYER_PLAYBACK_INFO) {
     int state; float rate, el;
     if (parsePlaybackInfo(v, state, rate, el)) {
@@ -79,6 +81,9 @@ static void onEntityUpdate(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, 
       media.rate = rate;
       media.elapsed = el;
       media.stamp = millis();
+    } else {  // valeur vide : plus aucune app ne joue (l'iPhone envoie "")
+      media.playing = false;
+      media.rate = 0;
     }
   }
   dirty = true;

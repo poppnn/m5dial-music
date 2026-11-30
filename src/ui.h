@@ -34,8 +34,6 @@ void uiInit();                       // charge les polices (une fois, après dis
 uint16_t mix565(uint16_t a, uint16_t b, float t);  // a -> b
 uint16_t uiCol(uint16_t c);          // c à l'opacité uiAlpha
 uint16_t uiAccentA();                // couleurs de l'accent choisi (Réglages > Accent), à l'opacité uiAlpha
-uint16_t uiAccentB();
-uint16_t uiGrad(int y);              // dégradé vertical accent-a (haut) -> accent-b (bas)
 
 // Peinture : couleur unie, ou dégradé d'accent (la couleur dépend de la ligne).
 struct Paint { uint16_t c; bool grad; };
