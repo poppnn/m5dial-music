@@ -128,7 +128,7 @@ Close the Govee Home app: the bar only accepts one connection.
   - Brightness: day, night or **auto** (night between "Night from" and "Night until", 21:00 → 7:00 by default,
     from the iPhone time; unknown time = day).
   - Paired devices (name read on connection, connected one in green): "Forget" a device, or "Erase all".
-    First press = "confirm?", second press = do it; turning the wheel cancels. The forgotten device must also
+    First press = "confirm?", second press = do it; turning the wheel or leaving the page cancels. The forgotten device must also
     forget "M5Dial Music" in its Bluetooth settings before pairing again.
   - **Pairing a new device**: once one device is paired, a new one is only accepted during the **first 2 minutes
     after power-on** (pairing needs no code, so a stranger nearby could otherwise pair and show fake calls or
