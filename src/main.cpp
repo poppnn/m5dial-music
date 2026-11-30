@@ -258,12 +258,10 @@ void loop() {
     haptic(0);
     dirty = true;
   } else if (!bootShown && t.wasClicked()) {
-    if (PAGES[page]->tap) {
-      PAGES[page]->tap(ux, uy, t.getClickCount());
-    } else {
-      PAGES[page]->click();
-    }
-    haptic(0);
+    bool acted = true;
+    if (PAGES[page]->tap) acted = PAGES[page]->tap(ux, uy, t.getClickCount());
+    else PAGES[page]->click();
+    if (acted) haptic(0);
     dirty = true;
   }
 

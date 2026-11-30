@@ -126,17 +126,18 @@ static void swipeX(int dir) {
   startSlide(dir, false);
 }
 
-static void tap(int x, int y, uint8_t) {
+static bool tap(int x, int y, uint8_t) {
   if (linkMode != LINK_NONE && abs(y - TRANSPORT_Y) < 24) {  // rangée de transport
-    if (abs(x - PREV_X) < 22) { swipeX(+1); return; }
-    if (abs(x - NEXT_X) < 22) { swipeX(-1); return; }
+    if (abs(x - PREV_X) < 22) { swipeX(+1); return true; }
+    if (abs(x - NEXT_X) < 22) { swipeX(-1); return true; }
   }
   Media cur = mediaSnapshot();
   if (linkMode == LINK_AMS && abs(y - ICON_Y) < 16) {
-    if (cur.shuffle >= 0 && abs(x - SHUF_X) < 18) { sendCmd(CMD_SHUFFLE); return; }
-    if (cur.repeat >= 0 && abs(x - REP_X) < 18) { sendCmd(CMD_REPEAT); return; }
+    if (cur.shuffle >= 0 && abs(x - SHUF_X) < 18) { sendCmd(CMD_SHUFFLE); return true; }
+    if (cur.repeat >= 0 && abs(x - REP_X) < 18) { sendCmd(CMD_REPEAT); return true; }
   }
-  // ailleurs : rien. Play / pause à la molette seulement (un toucher par mégarde ne coupe plus la musique)
+  // ailleurs : rien. Play / pause à la molette seulement (un toucher par mégarde ne coupe plus la musique), ni bip
+  return false;
 }
 
 extern const PageOps musicPage = {draw, volumeWheel, click, swipeX, tap};
