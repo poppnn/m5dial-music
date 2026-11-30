@@ -141,7 +141,7 @@ bool drawToast(uint32_t now) {
   } else {
     char b[32];
     int n = std::max(1, ancsCount());
-    snprintf(b, sizeof(b), "%d new notification%s", n, n > 1 ? "s" : "");
+    snprintf(b, sizeof(b), "%d notification%s", n, n > 1 ? "s" : "");
     uiText(b, c, 142 + dy, F_BODY, UI_INK3);
   }
   float keep = uiAlpha;
