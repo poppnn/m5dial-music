@@ -105,7 +105,7 @@ static bool draw(float dt) {
     uiBackground();
     drawBoot(now);
     pushFrame();
-    return !bootAnimStatic() || linkedAt || fadeStart;  // logo ou GIF animé ; image fixe : 4 images/s suffisent
+    return !bootAnimStatic() || linkedAt || fadeStart || dimming;  // logo ou GIF animé ; image fixe : 4 images/s suffisent
   }
   std::string caller;
   if (ancsCall(caller)) {  // appel entrant : prioritaire sur toutes les pages
