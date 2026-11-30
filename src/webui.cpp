@@ -105,6 +105,8 @@ std::string configApply(const std::string& js) {
 
 static WebServer* server = nullptr;
 static uint32_t lastReq = 0;
+static std::string otaVer;        // version publiée, lue par /ota/check
+static bool otaWanted = false, otaBusy = false;
 static bool bootOk = false;
 
 static void sendJson(int code, const std::string& body) {
@@ -144,7 +146,20 @@ void webuiRun() {
   });
   web.on("/boot", HTTP_POST, [] { sendJson(bootOk ? 200 : 400, bootOk ? "{}" : "{\"error\":\"image\"}"); }, onUpload);
   web.on("/boot/clear", HTTP_POST, [] { bootAnimClear(); sendJson(200, "{}"); });
+  // Mise à jour : vérifier (version publiée), puis installer ; l'écran du M5Dial est relayé par /ota/status.
+  web.on("/ota/check", HTTP_POST, [] {
+    std::string err = otaLatest(otaVer);
+    if (!err.empty()) { otaVer.clear(); return sendJson(502, "{\"error\":" + jsonStr(err) + "}"); }
+    sendJson(200, "{\"current\":" + jsonStr(FW_VERSION) + ",\"latest\":" + jsonStr(otaVer) + "}");
+  });
+  web.on("/ota/install", HTTP_POST, [] {
+    if (otaVer.empty() || otaVer == FW_VERSION) return sendJson(409, "{\"error\":\"check first\"}");
+    otaWanted = true;  // lancée par la boucle, une fois cette réponse envoyée
+    sendJson(200, "{}");
+  });
+  web.on("/ota/status", HTTP_GET, [] { sendJson(200, otaStatusJson()); });
   web.on("/exit", HTTP_POST, [] {
+    if (otaBusy) return sendJson(409, "{\"error\":\"updating\"}");
     sendJson(200, "{}");
     delay(300);
     ESP.restart();
@@ -154,6 +169,10 @@ void webuiRun() {
   lastReq = millis();
   for (uint32_t shown = 0;;) {
     web.handleClient();
+    if (otaWanted) {  // ne revient pas : redémarre à la fin (réussite ou échec), la page lit l'état entre-temps
+      otaBusy = true;
+      otaInstall(otaVer, [] { server->handleClient(); });
+    }
     M5Dial.update();
     if (M5Dial.BtnA.wasReleased() || millis() - lastReq > IDLE_MS || WiFi.status() != WL_CONNECTED) {
       show("Web UI", "Restarting...");

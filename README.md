@@ -116,12 +116,12 @@ Close the Govee Home app: the bar only accepts one connection.
     back). The network that works is saved for next time (or send it from the web flasher, section 7). Then it
     reads the published version and, if it differs, downloads this platform's firmware
     over HTTPS (certificate checked against pinned roots), writes it to the second app slot, checks it and
-    restarts on it. Up to date or any error: it says so and restarts as before. Press during "Connecting" to go
+    restarts on it. Once connected it waits for the hotspot to reach the internet (up to 20 s, the iPhone needs a few seconds) and tries the version check 3 times. Up to date or any error: it says so (with the cause and the free memory) and restarts as before. Press during "Connecting" to go
     back to the list (wrong password: it asks again).
   - **Web UI** (from the phone, no computer): press twice, pick the hotspot like for Update, then open the address
     shown on the M5Dial (`http://172.20.10.x` on an iPhone hotspot) in the phone's browser. The page changes every
     setting (same as here, plus the **page order**, LED colour, hue and brightness, and the hotspot), **exports** them as a JSON file
-    and **imports** one (all values checked first: a wrong file changes nothing), lists the paired devices
+    and **imports** one (all values checked first: a wrong file changes nothing), **checks for and installs a firmware update** (progress shown on the page and on the M5Dial, which restarts at the end), lists the paired devices
     ("Forget": done at the next restart, Bluetooth being off meanwhile) and sends a **boot image or GIF** (same as
     the web flasher, converted in the phone's browser, animated GIFs included on Safari). Bluetooth is off during the session; "Done", a press on the
     M5Dial or 15 minutes without use restarts it. No password on the page: only devices on your hotspot reach it.

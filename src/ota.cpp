@@ -23,8 +23,10 @@
 #include "settings.h"
 #include "anim.h"
 #include "ui.h"
+#include "webui.h"
 
-#define OTA_BASE "https://poppnn.github.io/m5dial-music/ota/"
+#define OTA_HOST "poppnn.github.io"
+#define OTA_BASE "https://" OTA_HOST "/m5dial-music/ota/"
 #if defined(TARGET_ANDROID)
 #define OTA_FILE "android.bin"
 #elif defined(TARGET_WINDOWS)
@@ -34,8 +36,33 @@
 #endif
 #define WIFI_TIMEOUT_MS 30000
 #define READ_TIMEOUT_MS 15000
+#define NET_WAIT_MS     20000  // le partage de connexion répond au DNS quelques secondes après l'association
+#define VERSION_TRIES   3
+
+// État de l'écran, relu par la Web UI (/ota/status) pendant une mise à jour lancée depuis le téléphone.
+static std::string stTitle, stLine, stLine2;
+static float stProgress = -1;
+static void (*idleHook)() = nullptr;  // Web UI : continue de répondre pendant le téléchargement
+
+static void idle(uint32_t ms) {
+  for (uint32_t t0 = millis(); millis() - t0 < ms;) {
+    if (idleHook) idleHook();
+    delay(5);
+  }
+}
+
+std::string otaStatusJson() {
+  char p[16];
+  snprintf(p, sizeof(p), "%.3f", stProgress);
+  return "{\"title\":" + jsonStr(stTitle) + ",\"line\":" + jsonStr(stLine) + ",\"line2\":" + jsonStr(stLine2) +
+         ",\"progress\":" + p + "}";
+}
 
 void show(const char* title, const std::string& line, float progress, const std::string& line2) {
+  stTitle = title;
+  stLine = line;
+  stLine2 = line2;
+  stProgress = progress;
   uiAlpha = 1;
   uiBackground();
   const int c = 120;
@@ -61,7 +88,7 @@ void show(const char* title, const std::string& line, float progress, const std:
                                 uint32_t ms = 3000) {
   Serial.printf("OTA: %s | %s | %s\n", title, line.c_str(), line2.c_str());
   show(title, line, -1, line2);
-  delay(ms);
+  idle(ms);  // la Web UI lit encore le résultat
   ESP.restart();
   for (;;) {}
 }
@@ -269,26 +296,71 @@ void wifiSession(const char* title) {
   joinWifi();
 }
 
+// Mémoire libre (diagnostic des échecs de connexion TLS : ~45 Ko nécessaires, pas de PSRAM).
+static std::string ramFree() {
+  return std::to_string(heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024) + " KB free, block " +
+         std::to_string(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024) + " KB";
+}
+
+// Internet joignable par le partage de connexion : l'association Wi-Fi ne suffit pas, l'iPhone met quelques secondes
+// à répondre au DNS. Sans attendre, la première requête échouait ("no connection").
+static bool waitInternet() {
+  IPAddress ip;
+  for (uint32_t t0 = millis(); millis() - t0 < NET_WAIT_MS;) {
+    if (WiFi.status() != WL_CONNECTED) return false;
+    if (WiFi.hostByName(OTA_HOST, ip) == 1) return true;
+    show("Checking", "Waiting for internet...", -1, std::to_string((millis() - t0) / 1000) + " s");
+    idle(1000);
+  }
+  return false;
+}
+
+std::string otaLatest(std::string& ver) {
+  if (!waitInternet()) return "No internet: mobile data on?";
+  std::string err;
+  for (int i = 1; i <= VERSION_TRIES; i++) {  // nouvel essai : le premier échoue parfois juste après la connexion
+    show("Checking", "Latest version...", -1, i > 1 ? "try " + std::to_string(i) + "/" + std::to_string(VERSION_TRIES) : "");
+    WiFiClientSecure client;
+    client.setCACert(OTA_ROOTS);
+    HTTPClient http;
+    http.setTimeout(READ_TIMEOUT_MS);
+    http.setReuse(false);  // connexion fermée (et sa mémoire TLS rendue) avant le téléchargement
+    if (!http.begin(client, OTA_BASE "version.txt")) return "Bad address";
+    int code = http.GET();
+    if (code == HTTP_CODE_OK) {
+      String v = http.getString();
+      http.end();
+      client.stop();
+      v.trim();
+      if (v.isEmpty() || v.length() > 40) return "Bad version file";
+      ver = v.c_str();
+      return "";
+    }
+    err = code < 0 ? HTTPClient::errorToString(code).c_str() : "HTTP " + std::to_string(code);
+    Serial.printf("OTA: version try %d: %s (%s)\n", i, err.c_str(), ramFree().c_str());
+    http.end();
+    client.stop();
+    if (i < VERSION_TRIES) idle(2000);
+  }
+  return "Version: " + err;
+}
+
 void otaRun() {
   wifiSession("Update");
+  std::string ver, err = otaLatest(ver);
+  if (!err.empty()) finish("Error", err, ramFree(), 6000);
+  if (ver == FW_VERSION) finish("Up to date", "v" + ver);
+  otaInstall(ver);
+}
 
+void otaInstall(const std::string& version, void (*hook)()) {
+  idleHook = hook;
+  std::string ver = "v" + version;
   WiFiClientSecure client;
   client.setCACert(OTA_ROOTS);
   HTTPClient http;
   http.setTimeout(READ_TIMEOUT_MS);
-  http.setReuse(false);  // la connexion de la version est fermée (et sa mémoire TLS rendue) avant le téléchargement
-  show("Checking", "Latest version...");
-  if (!http.begin(client, OTA_BASE "version.txt")) finish("Error", "Bad address");
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) finish("Error", "Version: " + std::string(code < 0 ? "no connection" : "HTTP " + std::to_string(code)));
-  String v = http.getString();
-  http.end();
-  client.stop();
-  v.trim();
-  if (v.isEmpty() || v.length() > 40) finish("Error", "Bad version file");
-  std::string ver = "v" + std::string(v.c_str());
-  if (v == FW_VERSION) finish("Up to date", ver);
-
+  http.setReuse(false);
   // Emplacement et tampon d'écriture (4 Ko) réservés AVANT la connexion TLS du téléchargement : pendant qu'elle est
   // ouverte (~45 Ko), sans PSRAM, ces 4 Ko pouvaient manquer ("No room for the firmware"). Taille exacte inconnue
   // ici : l'emplacement entier, ramené à ce qui a été reçu par Update.end(true).
@@ -299,10 +371,11 @@ void otaRun() {
            std::to_string(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024) + " KB free", 5000);
   show("Downloading", ver, 0);
   if (!http.begin(client, OTA_BASE OTA_FILE)) { Update.abort(); finish("Error", "Bad address"); }
-  code = http.GET();
+  int code = http.GET();
   if (code != HTTP_CODE_OK) {
     Update.abort();
-    finish("Error", "Firmware: " + std::string(code < 0 ? "no connection" : "HTTP " + std::to_string(code)));
+    finish("Error", "Firmware: " + std::string(code < 0 ? HTTPClient::errorToString(code).c_str() : "HTTP " + std::to_string(code)),
+           ramFree(), 6000);
   }
   int len = http.getSize();  // -1 : le serveur n'a pas donné la taille, on lit jusqu'à la fin de la connexion
   if (len > (int)slot->size) { Update.abort(); finish("Error", "Firmware too big", std::to_string(len / 1024) + " KB"); }
@@ -311,6 +384,7 @@ void otaRun() {
   int got = 0;
   uint32_t last = millis(), shown = 0;
   while (len < 0 || got < len) {
+    if (idleHook) idleHook();
     size_t avail = s->available();
     if (!avail) {
       if (len < 0 && !s->connected()) break;  // taille inconnue : fin du fichier = connexion fermée
