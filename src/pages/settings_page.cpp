@@ -1,5 +1,6 @@
 // Page Réglages (design M5Dial Fluid, sélecteur courbé) : molette = choisir une ligne (les lignes glissent avec un
 // ressort) ; appui = modifier (molette = valeur, enregistrée aussitôt), appui = terminer. Lignes "Mise à jour", "Oublier" / "Tout effacer" : premier appui = confirmation, second = action.
+// Quitter la page annule une édition ou une confirmation en cours.
 #include "pages.h"
 #include "../anim.h"
 #include "../ble_phone.h"
@@ -134,6 +135,11 @@ static PickRow rowAt(int i, int bonds, const std::string& peer) {
 }
 
 static bool draw(float dt) {
+  // Une image s'est faite sans cette page (autre page, appel, écran de démarrage) : la page a été quittée. Sinon, au
+  // retour, le premier appui ou tap lançait "Tout effacer" (ou Oublier, Update...) confirmé bien avant.
+  static uint32_t prevFrame = 0;
+  if (frameNo != prevFrame + 1) editing = confirming = false;
+  prevFrame = frameNo;
   int n = itemCount(), bonds = NimBLEDevice::getNumBonds();
   if (sel >= n) sel = n - 1;
   std::string peer = connectedPeer();
