@@ -28,10 +28,19 @@ void displayInit() {
 // Envoie la frame : rendu de la bande k dans band[k&1] pendant que le DMA envoie band[(k-1)&1].
 // La transaction SPI reste ouverte (startWrite) : pushImageDMA rend la main tout de suite,
 // et le dernier transfert se termine pendant que loop() lit l'encodeur et compose la frame suivante.
+// Session Wi-Fi (Web UI, mise à jour) : les 2 bandes (38 Ko) vont à la connexion TLS, qui manquait de mémoire
+// ("SSL - Memory allocation failed", pas de PSRAM). L'image part alors du sprite sans DMA ; la session finit toujours
+// par un redémarrage, qui les recrée.
+void displayLowMem() {
+  M5Dial.Display.waitDMA();  // le DMA lit peut-être encore une bande
+  for (auto& b : band) b.deleteSprite();
+}
+
 void pushFrame() {
   auto& d = M5Dial.Display;
   const uint16_t* src = (const uint16_t*)canvas.getBuffer();
   int s = (int)lroundf(frameShift);
+  if (!band[0].getBuffer()) return canvas.pushSprite(0, s);
   const uint16_t ground = __builtin_bswap16(UI_GROUND);  // hors de l'image (glissement de page) : couleur du fond
   for (int k = 0; k < 240 / BAND_H; k++) {
     M5Canvas& b = band[k & 1];  // ce buffer a fini d'être envoyé : waitDMA() a précédé la bande k-1

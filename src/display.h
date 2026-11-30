@@ -9,6 +9,7 @@ extern float frameShift;  // décalage vertical de l'image (glissement de page),
 
 void displayInit();  // à appeler AVANT le BLE (blocs contigus en SRAM DMA)
 void pushFrame();
+void displayLowMem();  // libère les bandes DMA (session Wi-Fi), pushFrame continue sans
 String mmss(float sec);
 // Demi-largeur disponible (px) pour une ligne de texte de hauteur h centrée en y, à l'intérieur d'un cercle de
 // rayon r centré sur l'écran (le bord le plus serré de la ligne compte).
