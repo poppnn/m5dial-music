@@ -8,6 +8,7 @@
 void bootAnimInit();             // au démarrage : trouve la partition et lit l'animation enregistrée
 void bootAnimService();          // dans loop() : commandes "BOOTANIM ..." reçues sur le port USB
 bool bootAnimDraw(uint32_t now); // dessine l'image courante dans canvas ; false s'il n'y a pas d'animation
+bool bootAnimStatic();           // image fixe (une seule) : rien à animer
 uint32_t bootAnimSplashMs();     // temps minimal d'affichage au démarrage (0 sans image)
 // Écriture d'une nouvelle animation par morceaux (USB ou Web UI) : Begin (taille totale), Write..., End = valide ?
 uint32_t bootAnimCapacity();     // taille de la partition (0 : ancienne table de partitions)

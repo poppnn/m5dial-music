@@ -9,7 +9,6 @@ inline float smoothK(float dt, float tau) { return 1.f - expf(-dt / tau); }
 inline float easeOutCubic(float t) { t = 1.f - t; return 1.f - t * t * t; }
 inline float easeInCubic(float t) { return t * t * t; }
 inline float easeInOutSine(float t) { return 0.5f - 0.5f * cosf(t * (float)M_PI); }  // vitesse max 1,57x la moyenne
-inline float easeOutBack(float t) { t -= 1.f; return 1.f + 2.70158f * t * t * t + 1.70158f * t * t; }  // dépasse puis revient
 inline float easeOutBackK(float t, float k) { t -= 1.f; return 1.f + (k + 1) * t * t * t + k * t * t; }  // rebond k
 
 // Ressort (Euler semi-implicite), un peu sous-amorti : la valeur dépasse d'un cheveu sa cible puis s'y pose.

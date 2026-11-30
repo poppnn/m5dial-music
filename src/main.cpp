@@ -20,6 +20,7 @@
  */
 #include <M5Dial.h>
 #include <algorithm>
+#include <esp_ota_ops.h>
 #include "ancs.h"
 #include "gb.h"
 #include "anim.h"
@@ -104,7 +105,7 @@ static bool draw(float dt) {
     uiBackground();
     drawBoot(now);
     pushFrame();
-    return true;  // logo animé en continu
+    return !bootAnimStatic() || linkedAt || fadeStart || dimming;  // logo ou GIF animé ; image fixe : 4 images/s suffisent
   }
   std::string caller;
   if (ancsCall(caller)) {  // appel entrant : prioritaire sur toutes les pages
@@ -134,7 +135,23 @@ static bool draw(float dt) {
   return anim || dimming || fadeStart || slideDir || pageDir || dots > 0 || volumeAnimating();
 }
 
+// Garde anti-boucle : un firmware (mise à jour OTA) qui plante 3 fois de suite dans sa première minute (assert d'un
+// auto-test, plantage au démarrage) rend la main à l'autre emplacement, qui garde le firmware d'avant. Le chargeur
+// d'Arduino n'a pas de retour arrière. Emplacement vide ou invalide : refusé par esp_ota_set_boot_partition, on continue.
+static RTC_NOINIT_ATTR uint32_t crashBoots;  // gardé au redémarrage logiciel ; à la mise sous tension : remis à 0
+
+static void bootGuard() {
+  esp_reset_reason_t r = esp_reset_reason();
+  bool crash = r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT;
+  crashBoots = crash && crashBoots < 3 ? crashBoots + 1 : 0;
+  if (crashBoots < 3) return;
+  crashBoots = 0;
+  const esp_partition_t* other = esp_ota_get_next_update_partition(nullptr);
+  if (other && esp_ota_set_boot_partition(other) == ESP_OK) esp_restart();
+}
+
 void setup() {
+  bootGuard();  // avant les auto-tests (assert)
   // Moins que les 240 MHz par défaut : le SPI de l'écran (APB 80 MHz) et le BLE ne changent pas. Fixé ici une fois
   // pour toutes : passer ensuite de 80 à 240 MHz pendant le fonctionnement plantait le M5Dial (écran noir).
   setCpuFrequencyMhz(CPU_MHZ);
@@ -160,7 +177,7 @@ void setup() {
   int st; float r, e;  // auto-tests : parseur AMS et repliement d'angle
   assert(parsePlaybackInfo("1,1.0,12.5", st, r, e) && st == 1 && e == 12.5f);
   assert(fabsf(wrap180(350.f) + 10.f) < 1e-3f && fabsf(wrap180(-190.f) - 170.f) < 1e-3f);
-  assert(fabsf(easeOutBack(0)) < 1e-4f && fabsf(easeOutBack(1) - 1) < 1e-4f && easeOutBack(0.7f) > 1);  // rebond
+  assert(fabsf(easeOutBackK(0, 1.7f)) < 1e-4f && fabsf(easeOutBackK(1, 1.7f) - 1) < 1e-4f && easeOutBackK(0.7f, 1.7f) > 1);  // rebond
 
   M5Dial.Speaker.setVolume(255);  // pleine puissance, comme le firmware d'usine
   displayInit();  // buffers d'affichage AVANT le BLE : blocs contigus en SRAM interne
@@ -172,6 +189,7 @@ void setup() {
 }
 
 void loop() {
+  if (crashBoots && millis() > 60000) crashBoots = 0;  // une minute sans plantage : ce firmware tient
   M5Dial.update();
   if (needSetup) lastInput = millis();  // téléphone connecté : écran rallumé (il était atténué pendant l'attente) avant l'animation de validation
   startSetup();  // téléphone connecté et chiffré : découverte GATT en tâche de fond
@@ -185,12 +203,7 @@ void loop() {
   goveeService(page == PAGE_LED);
 
   // Encodeur (accumule les impulsions jusqu'à un cran complet)
-  static long encLast = encoderRead();
-  long enc = encoderRead();
-  int detents = 0;
-  const long steps = settings.encSteps;
-  while (enc - encLast >= steps) { detents++; encLast += steps; }
-  while (encLast - enc >= steps) { detents--; encLast -= steps; }
+  int detents = encoderDetents(settings.encSteps);
   std::string caller;
   bool call = !bootShown && ancsCall(caller);
   if (!bootShown && !call && detents) { PAGES[page]->wheel(detents); haptic(detents); }  // démarrage, appel : molette ignorée
