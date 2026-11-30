@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <NimBLEDevice.h>
 #include <assert.h>
+#include <algorithm>
 #include <vector>
 #include "webui.h"
 #include "webui_page.h"
@@ -30,6 +31,13 @@ std::string jsonStr(const std::string& s) {
   return o + "\"";
 }
 
+template <typename T, size_t N>
+static std::string list(const T (&a)[N]) {  // [0,10,20]
+  std::string o = "[";
+  for (size_t i = 0; i < N; i++) o += (i ? "," : "") + std::to_string(a[i]);
+  return o + "]";
+}
+
 std::string configJson() {
   const Settings& s = settings;
   char b[512];
@@ -46,7 +54,8 @@ std::string configJson() {
   for (int i = 0; i < ACCENT_COUNT; i++) o += (i ? "," : "") + jsonStr(ACCENT_NAMES[i]);
   o += "],\"ledColors\":[";
   for (int i = 0; i < LED_COLOR_COUNT; i++) o += (i ? "," : "") + jsonStr(LED_COLORS[i].name);
-  o += "],\"devices\":[";
+  o += "],\"opts\":{\"dimAfterS\":" + list(DIM_OPTS) + ",\"sleepAfterMin\":" + list(SLEEP_OPTS) +
+       ",\"briDay\":" + list(BRI_DAY_OPTS) + ",\"briNight\":" + list(BRI_NIGHT_OPTS) + "},\"devices\":[";
   for (size_t i = 0; i < devs.size(); i++)
     o += std::string(i ? "," : "") + "{\"id\":" + jsonStr(devs[i].id) + ",\"name\":" + jsonStr(devs[i].name) + "}";
   return o + "],\"bootCapacity\":" + std::to_string(bootAnimCapacity()) + "}";
@@ -63,16 +72,25 @@ static bool num(const std::string& js, const char* key, long lo, long hi, long& 
   return true;
 }
 
+// Champ à choix : en plus, l'une des valeurs de la liste (sinon la page Réglages en afficherait une autre).
+template <typename T, size_t N>
+static bool pick(const std::string& js, const char* key, const T (&opts)[N], long& v, std::string& err) {
+  if (!num(js, key, 0, 65535, v, err)) return false;
+  if (std::find(opts, opts + N, v) != opts + N) return true;
+  if (err.empty()) err = key;
+  return false;
+}
+
 // Tout est vérifié avant d'appliquer quoi que ce soit : un fichier à moitié faux ne change rien.
 std::string configApply(const std::string& js) {
   Settings s = settings;
   long v, color = ledColor, hue = ledHue, custom = ledCustom, bri = ledBri;
   std::string err;
   if (num(js, "encSteps", 1, 4, v, err)) s.encSteps = v;
-  if (num(js, "dimAfterS", 0, 3600, v, err)) s.dimAfterS = v;
-  if (num(js, "sleepAfterMin", 0, 600, v, err)) s.sleepAfterMin = v;
-  if (num(js, "briDay", 5, 100, v, err)) s.briDay = v;
-  if (num(js, "briNight", 5, 100, v, err)) s.briNight = v;
+  if (pick(js, "dimAfterS", DIM_OPTS, v, err)) s.dimAfterS = v;
+  if (pick(js, "sleepAfterMin", SLEEP_OPTS, v, err)) s.sleepAfterMin = v;
+  if (pick(js, "briDay", BRI_DAY_OPTS, v, err)) s.briDay = v;
+  if (pick(js, "briNight", BRI_NIGHT_OPTS, v, err)) s.briNight = v;
   if (num(js, "briMode", 0, 2, v, err)) s.briMode = v;
   if (num(js, "nightFrom", 0, 23, v, err)) s.nightFrom = v;
   if (num(js, "nightTo", 0, 23, v, err)) s.nightTo = v;
@@ -117,7 +135,7 @@ static void sendJson(int code, const std::string& body) {
 static void onUpload() {  // image de démarrage : écrite dans la partition au fil de la réception
   HTTPUpload& u = server->upload();
   lastReq = millis();
-  if (u.status == UPLOAD_FILE_START) bootOk = bootAnimBegin(server->arg("n").toInt());
+  if (u.status == UPLOAD_FILE_START) bootOk = !otaBusy && bootAnimBegin(server->arg("n").toInt());  // 8 Ko de RAM
   else if (u.status == UPLOAD_FILE_WRITE) bootOk = bootOk && bootAnimWrite(u.buf, u.currentSize);
   else if (u.status == UPLOAD_FILE_END) { bool e = bootAnimEnd(); bootOk = bootOk && e; }
   else if (u.status == UPLOAD_FILE_ABORTED) { bootAnimEnd(); bootOk = false; }
@@ -148,6 +166,9 @@ void webuiRun() {
   web.on("/boot/clear", HTTP_POST, [] { bootAnimClear(); sendJson(200, "{}"); });
   // Mise à jour : vérifier (version publiée), puis installer ; l'écran du M5Dial est relayé par /ota/status.
   web.on("/ota/check", HTTP_POST, [] {
+    // Pendant une installation (page rechargée) : 2e connexion TLS à côté du téléchargement (pas de PSRAM), et ce
+    // serveur rappelé depuis l'un de ses propres gestionnaires par l'attente entre deux essais.
+    if (otaBusy) return sendJson(409, "{\"error\":\"updating\"}");
     std::string err = otaLatest(otaVer);
     if (!err.empty()) { otaVer.clear(); return sendJson(502, "{\"error\":" + jsonStr(err) + "}"); }
     sendJson(200, "{\"current\":" + jsonStr(FW_VERSION) + ",\"latest\":" + jsonStr(otaVer) + "}");
@@ -198,4 +219,6 @@ void webuiSelfTest() {
   assert(num("{\"briDay\":40,\"y\":1}", "briDay", 5, 100, v, err) && v == 40);
   assert(configApply("{\"briDay\":40,\"accent\":99}") == "accent" && settings.briDay == keep.briDay);  // rien appliqué
   assert(configApply("{\"pageOrder\":\"001234\"}") == "pageOrder" && !memcmp(settings.pageOrder, keep.pageOrder, PAGE_COUNT));
+  assert(configApply("{\"briNight\":80}") == "briNight" && settings.briNight == keep.briNight);  // pas dans la liste
+  assert(configJson().find("\"briNight\":[5,10,15,20,30,40,50]") != std::string::npos);        // listes pour la page
 }

@@ -113,6 +113,7 @@ class ServerCB : public NimBLEServerCallbacks {
     rcChar = nullptr;
     linkMode = LINK_NONE;
     needSetup = false;
+    { std::lock_guard<std::mutex> lock(mtx); media = Media(); }  // morceau et volume de ce téléphone : plus affichés
     dirty = true;
     NimBLEDevice::startAdvertising();
   }

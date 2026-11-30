@@ -42,6 +42,7 @@
 
 volatile bool dirty = true;
 uint32_t lastInput = 0;
+uint32_t frameNo = 0;
 static uint8_t pagePos = 0;     // rang dans settings.pageOrder
 static Page page = PAGE_MUSIC;  // = settings.pageOrder[pagePos]
 
@@ -94,6 +95,7 @@ static float pageOffset(uint32_t now) {
 
 // Rend une frame. Retourne true tant qu'une animation est en cours (-> FPS élevé).
 static bool draw(float dt) {
+  frameNo++;
   uint32_t now = millis();
   updateSlide(now);
   musicTick(dt, now);  // l'arc, les titres et le volume suivent même hors de la page Musique

@@ -37,3 +37,4 @@ bool toastShown(uint32_t now);
 
 extern uint16_t fpsShown;  // page Système : images/s et temps de rendu, mesurés par main.cpp
 extern float frameMsShown;
+extern uint32_t frameNo;   // numéro de l'image en cours (main.cpp) : une page voit si une image s'est faite sans elle
