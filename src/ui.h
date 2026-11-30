@@ -42,6 +42,7 @@ constexpr Paint GRAD = {0, true};
 
 void uiBackground();                                  // fond + halo de l'accent venu du haut
 void uiDisc(float x, float y, float r, Paint p, float alpha = 1);  // disque lissé
+void uiGlow(float x, float y, float r0, float r1, uint16_t c, float alpha);  // halo en dégradé, de r0 (alpha) à r1 (0)
 void uiRingStroke(float x, float y, float r, float w, uint16_t c, float alpha = 1);  // cercle (trait de largeur w)
 // Arc à bouts ronds ; alpha < 1 : mêlé à ce qui est déjà dessiné dessous (vraie transparence).
 void uiArc(float r, float w, float a0, float sweep, Paint p, float cx = 120, float cy = 120, float alpha = 1);
