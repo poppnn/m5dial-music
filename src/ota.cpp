@@ -311,6 +311,21 @@ static bool waitInternet() {
   return false;
 }
 
+// Échec HTTP en clair : "connection refused" (HTTPClient) recouvre toute connexion qui n'a pas abouti ; la cause
+// réelle est l'erreur TLS (mémoire, certificat, réseau), donnée ici avec la mémoire libre.
+static std::string httpFail(int code, WiFiClientSecure& client) {
+  if (code >= 0) return "HTTP " + std::to_string(code);
+  char tls[96] = "";
+  int e = client.lastError(tls, sizeof(tls));
+  std::string out = HTTPClient::errorToString(code).c_str();
+  if (e) {
+    char hex[16];
+    snprintf(hex, sizeof(hex), "-0x%04X", -e);
+    out += std::string(" (TLS ") + hex + ": " + tls + ")";
+  }
+  return out + ", " + ramFree();
+}
+
 std::string otaLatest(std::string& ver) {
   if (!waitInternet()) return "No internet: mobile data on?";
   std::string err;
@@ -332,7 +347,7 @@ std::string otaLatest(std::string& ver) {
       ver = v.c_str();
       return "";
     }
-    err = code < 0 ? HTTPClient::errorToString(code).c_str() : "HTTP " + std::to_string(code);
+    err = httpFail(code, client);
     Serial.printf("OTA: version try %d: %s (%s)\n", i, err.c_str(), ramFree().c_str());
     http.end();
     client.stop();
@@ -370,8 +385,8 @@ void otaInstall(const std::string& version, void (*hook)()) {
   int code = http.GET();
   if (code != HTTP_CODE_OK) {
     Update.abort();
-    finish("Error", "Firmware: " + std::string(code < 0 ? HTTPClient::errorToString(code).c_str() : "HTTP " + std::to_string(code)),
-           ramFree(), 6000);
+    std::string why = httpFail(code, client);
+    finish("Error", "Firmware: " + why.substr(0, why.find(", ")), why.substr(why.find(", ") + 2), 8000);
   }
   int len = http.getSize();  // -1 : le serveur n'a pas donné la taille, on lit jusqu'à la fin de la connexion
   if (len > (int)slot->size) { Update.abort(); finish("Error", "Firmware too big", std::to_string(len / 1024) + " KB"); }
