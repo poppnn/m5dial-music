@@ -36,7 +36,7 @@
 #define SLIDE_IN_MS    400
 #define SLIDE_PX       90.f   // distance du glissement du titre
 #define POP_MS         450    // rebond de la pastille de couleur
-#define PAGE_OUT_MS    160    // changement de page : la page part (36 px, s'efface)...
+#define PAGE_OUT_MS    110    // changement de page : la page part (36 px, s'efface)...
 #define PAGE_IN_MS     300    // ... puis la suivante monte de 44 px en apparaissant, avec un léger rebond
 #define DOTS_MS        1600   // points de page visibles après un changement de page
 #define FADE_MS        300    // fondu écran de démarrage <-> interface (sortie puis entrée)

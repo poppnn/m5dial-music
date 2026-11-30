@@ -25,6 +25,15 @@ static Media m;
 static float el = 0, arcTarget = 0, arcShown = 0, arcLag = 0;
 static uint32_t volUntil = 0;
 static Spring volS, volA;
+// Volume prévu : l'anneau bouge dès le cran, sans attendre que l'iPhone renvoie le nouveau volume (aller-retour
+// Bluetooth). Un cran = un pas de volume de l'iPhone (16 pas) ; la valeur de l'iPhone reprend la main VOL_TRUST_MS
+// après le dernier cran (elle corrige un écart éventuel).
+#define VOL_STEP     (1 / 16.f)
+#define VOL_TRUST_MS 1200
+static float volLocal = -1;
+static uint32_t volLocalAt = 0;
+
+static bool volPredicted(uint32_t now) { return volLocal >= 0 && now - volLocalAt < VOL_TRUST_MS; }
 static bool volMoving = false;
 static std::string shownTitle, shownArtist;
 
@@ -45,7 +54,7 @@ void musicTick(float dt, uint32_t now) {
   bool show = (int32_t)(volUntil - now) > 0 && m.volume >= 0;
   if (m.volume >= 0 && !volA.x) volS.x = m.volume;  // voile fermé : le chiffre part de la valeur actuelle
   volMoving = volA.step(show ? 1.f : 0.f, dt, 300, 30);
-  if (m.volume >= 0) volMoving |= volS.step(m.volume, dt, 320, 28);
+  if (m.volume >= 0) volMoving |= volS.step(volPredicted(now) ? volLocal : m.volume, dt, 900, 60);  // vif, sans rebond
   if (volA.x < 0.003f && !show) volA.x = 0;
   if (!slideOutPhase) { shownTitle = m.title; shownArtist = m.artist; }  // ancien texte figé pendant la sortie
 }
@@ -54,7 +63,17 @@ void musicVolumePing() { volUntil = millis() + VOL_SHOW_MS; }
 
 void volumeWheel(int detents) {
   for (int i = 0; i < abs(detents); i++) sendCmd(detents > 0 ? CMD_VOL_UP : CMD_VOL_DOWN);
-  if (detents) volPing = true;
+  if (!detents) return;
+  uint32_t now = millis();
+  if (m.volume >= 0) {
+    float base = volPredicted(now) ? volLocal : m.volume;
+    volLocal = std::min(1.f, std::max(0.f, base + detents * VOL_STEP));
+    volLocalAt = now;
+    if (!volA.x) volS.x = m.volume;  // anneau fermé : il part du volume actuel
+    volA.x = 1;                      // visible tout de suite (plus de fondu d'entrée)
+    volA.v = 0;
+  }
+  volPing = true;
 }
 
 float volumeAlpha() { return std::min(1.f, std::max(0.f, volA.x)); }
