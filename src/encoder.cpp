@@ -55,3 +55,12 @@ long encoderRead() {
   if (abs(now) > 16000) { pcnt_counter_clear(UNIT); last = 0; }
   return total;
 }
+
+int encoderDetents(long steps) {
+  static long last = encoderRead();
+  long e = encoderRead();
+  int d = 0;
+  while (e - last >= steps) { d++; last += steps; }
+  while (last - e >= steps) { d--; last -= steps; }
+  return d;
+}

@@ -96,13 +96,8 @@ void show(const char* title, const std::string& line, float progress, const std:
 static volatile int wifiReason = 0;  // dernière raison de déconnexion (esp_wifi : 201 réseau absent, 15 / 204 mot de passe...)
 
 // ---------- molette et bouton, lus ici : loop() ne tourne plus pendant la mise à jour ----------
-static long encLast = 0;
-
 static int readDetents() {
-  long e = encoderRead(), st = settings.encSteps;
-  int d = 0;
-  while (e - encLast >= st) { d++; encLast += st; }
-  while (encLast - e >= st) { d--; encLast -= st; }
+  int d = encoderDetents(settings.encSteps);
   if (d) haptic(d);
   return d;
 }
@@ -292,7 +287,7 @@ void wifiSession(const char* title) {
   WiFi.persistent(false);  // rien d'écrit dans la NVS du Wi-Fi : le réseau est gardé dans nos réglages
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
-  encLast = encoderRead();
+  encoderDetents(settings.encSteps);  // crans tournés avant la session oubliés
   joinWifi();
 }
 
