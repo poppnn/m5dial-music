@@ -107,7 +107,7 @@ static bool draw(float dt) {
   float keep = uiAlpha;
   uiAlpha *= slideAlpha;
   if (ledOn) {
-    uiGlow(c + off, SWATCH_Y, r - 1, r + 24, col, 0.5f);  // halo en fondu
+    uiGlow(c + off, SWATCH_Y, r - 1, r + 24, col, 1);  // halo en fondu, opaque au bord du rond : pas de marche
     uiDisc(c + off, SWATCH_Y, r, solid(col));
   } else {
     uiDisc(c + off, SWATCH_Y, r, solid(UI_INK4));
