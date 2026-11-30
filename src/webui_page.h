@@ -18,10 +18,13 @@ label:last-child{border-bottom:0}select,input{font:inherit;color:var(--fg);backg
 input[type=range]{padding:0;background:none;border:0;width:55%}button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;min-height:44px;background:var(--acc);color:#111;cursor:pointer}
 button.ghost{background:#2c2c2e;color:var(--fg)}button:disabled{opacity:.35;cursor:default}.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .muted{color:var(--mute);font-size:14px}#msg{min-height:22px}.dev{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
-canvas{width:120px;height:120px;border-radius:50%;background:#000}progress{width:100%}
+canvas{width:120px;height:120px;border-radius:50%;background:#000}progress{width:100%;accent-color:var(--acc)}
 </style></head><body><main>
 <h1>M5Dial</h1><p class="muted" id="fw"></p>
 <p id="msg" role="status" aria-live="polite"></p>
+<section><h2>Firmware update</h2><p class="muted" id="otaInfo">Downloads the latest firmware through this hotspot (mobile data on).</p>
+<progress id="otaProg" max="1" value="0" hidden></progress>
+<div class="row"><button class="ghost" id="otaCheck">Check for update</button><button id="otaGo" hidden>Install</button></div></section>
 <section><h2>Settings</h2><div id="set"></div><div class="row"><button id="save">Save</button></div></section>
 <section><h2>Page order</h2><p class="muted">Swipe up = next page. The first one opens after the boot screen.</p><div id="pages"></div><div class="row"><button id="save4">Save</button></div></section>
 <section><h2>LEDs</h2><div id="led"></div><div class="row"><button id="save2">Save</button></div></section>
@@ -161,6 +164,17 @@ $("send").onclick=()=>{const data=pack();if(data.length>cfg.bootCapacity){msg("T
  const fd=new FormData();fd.append("f",new Blob([data]),"boot.m5ba");const x=new XMLHttpRequest();$("prog").hidden=false;$("send").disabled=true;
  x.upload.onprogress=e=>$("prog").value=e.loaded/e.total;x.onloadend=()=>{$("prog").hidden=true;$("send").disabled=false;
   msg(x.status==200?"Boot image saved.":"The M5Dial refused the image.")};x.open("POST","/boot?n="+data.length);x.send(fd)};
+// Mise à jour : /ota/check lit la version publiée, /ota/install la lance, /ota/status relaie l'écran du M5Dial
+$("otaCheck").onclick=async()=>{$("otaCheck").disabled=true;$("otaGo").hidden=true;$("otaInfo").textContent="Checking...";
+ try{const j=await post("/ota/check"),same=j.latest==j.current;$("otaGo").hidden=same;
+  $("otaInfo").textContent=same?"Up to date: v"+j.current:"v"+j.latest+" available (installed: v"+j.current+")."}
+ catch(e){$("otaInfo").textContent="Check failed: "+e.message}finally{$("otaCheck").disabled=false}};
+$("otaGo").onclick=async()=>{if(!confirm("Install the update? The M5Dial restarts at the end, settings are kept."))return;
+ $("otaGo").hidden=true;$("otaCheck").disabled=$("done").disabled=true;
+ try{await post("/ota/install")}catch(e){$("otaInfo").textContent="Refused: "+e.message;$("otaCheck").disabled=$("done").disabled=false;return}
+ let last="";const poll=async()=>{try{const s=await(await fetch("/ota/status")).json();last=s.title;
+   $("otaInfo").textContent=s.title+": "+s.line+(s.line2?" ("+s.line2+")":"");$("otaProg").hidden=!(s.progress>=0);if(s.progress>=0)$("otaProg").value=s.progress;setTimeout(poll,1000)}
+  catch(e){$("otaProg").hidden=true;$("otaInfo").textContent=last=="Updated"?"Updated: the M5Dial restarts, Bluetooth comes back in a few seconds.":"The M5Dial restarted"+(last=="Error"?" after an error (see above).":".")}};poll()};
 $("clear").onclick=()=>post("/boot/clear").then(()=>msg("Boot image removed."));
 $("done").onclick=()=>post("/exit").finally(()=>msg("The M5Dial restarts: Bluetooth comes back in a few seconds."));
 fetch("/config").then(r=>r.json()).then(j=>{cfg=j;render()}).catch(()=>msg("Could not read the settings."));
