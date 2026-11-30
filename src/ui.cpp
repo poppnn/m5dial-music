@@ -20,7 +20,6 @@ static inline uint16_t mixi(uint16_t a, uint16_t b, int t) {  // t : 0..256
 uint16_t mix565(uint16_t a, uint16_t b, float t) { return mixi(a, b, (int)(std::min(1.f, std::max(0.f, t)) * 256)); }
 uint16_t uiCol(uint16_t c) { return uiAlpha >= 1 ? c : mix565(UI_GROUND, c, uiAlpha); }
 uint16_t uiAccentA() { return uiCol(rgb565(ACCENT_RGB[settings.accent][0])); }
-uint16_t uiAccentB() { return uiCol(rgb565(ACCENT_RGB[settings.accent][1])); }
 
 // Dégradé par ligne, recalculé quand l'accent ou l'opacité change.
 static uint16_t gradRow[240];
@@ -37,11 +36,6 @@ static void gradUpdate() {
     auto ch = [&](int s) { return (uint32_t)lroundf(((a >> s) & 255) + ((int)((b >> s) & 255) - (int)((a >> s) & 255)) * t); };
     gradRow[y] = uiCol(rgb565(ch(16) << 16 | ch(8) << 8 | ch(0)));
   }
-}
-
-uint16_t uiGrad(int y) {
-  gradUpdate();
-  return gradRow[std::min(239, std::max(0, y))];
 }
 
 // ---------- pixels (tampon du canvas : octets inversés, swap565) ----------
@@ -327,7 +321,10 @@ int uiWrap(const std::string& s, int maxW, UiFont f, std::string* lines, int max
       if (uiWidth(s.substr(i, next - i), f) > maxW) break;
       lastFit = end = next;
     }
-    if (lastFit == i) lastFit = std::min(s.size(), i + 12);  // mot plus long qu'une ligne : coupé
+    if (lastFit == i) {  // mot plus long qu'une ligne : coupé, au début d'un caractère UTF-8
+      lastFit = std::min(s.size(), i + 12);
+      while (lastFit > i + 1 && lastFit < s.size() && (s[lastFit] & 0xC0) == 0x80) lastFit--;
+    }
     bool last = n + 1 == maxLines && lastFit < s.size();
     lines[n++] = last ? uiFit(s.substr(i), maxW, f) : s.substr(i, lastFit - i);
     i = lastFit;

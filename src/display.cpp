@@ -47,15 +47,6 @@ void pushFrame() {
   }
 }
 
-std::string fit(std::string s, int maxW) {
-  if (canvas.textWidth(s.c_str()) <= maxW) return s;
-  while (!s.empty() && canvas.textWidth((s + "...").c_str()) > maxW) {
-    do s.pop_back(); while (!s.empty() && (s.back() & 0xC0) == 0x80);
-    if (!s.empty() && (uint8_t)s.back() >= 0xC0) s.pop_back();
-  }
-  return s + "...";
-}
-
 int textSpace(int y, int h, int r) {
   int dy = std::max(abs(y - h / 2 - 120), abs(y + h / 2 - 120));
   return dy >= r ? 0 : (int)sqrtf((float)(r * r - dy * dy));
