@@ -13,7 +13,7 @@
  * choisi dans la Web UI). Sans téléphone, l'écran de démarrage attend ; appui, tap ou glissement = ouvrir les pages
  * quand même (LED, chrono...). Il revient quand le téléphone se déconnecte.
  *   Encodeur  gauche/droite : volume -/+ (LED : luminosité)
- *   Bouton central / tap    : play/pause (LED : on/off, Chrono : départ/pause)
+ *   Bouton central          : play/pause (LED : on/off, Chrono : départ/pause) ; tap : idem, sauf Musique
  *   Bouton central 0,6 s    : LED : molette = luminosité <-> teinte
  *   Bouton central 2 s      : extinction (sur batterie)
  *   Swipe gauche / droite   : piste suivante / précédente (LED : couleur, Chrono : remise à zéro)
@@ -26,7 +26,6 @@
 #include "anim.h"
 #include "app.h"
 #include "ble_phone.h"
-#include "bootanim.h"
 #include "config.h"
 #include "display.h"
 #include "encoder.h"
@@ -80,6 +79,7 @@ static float pageOffset(uint32_t now) {
   }
   if (!pageFlipped) {
     pageFlipped = true;
+    if (bootShown) { bootShown = false; bootSkipped = true; }  // parti de l'écran d'attente : sans fondu
     pagePos = (pagePos + (pageDir < 0 ? 1 : PAGE_COUNT - 1)) % PAGE_COUNT;  // vers le haut = page suivante
     page = (Page)settings.pageOrder[pagePos];
     goveeRetry = 0;  // cherche les LED tout de suite
@@ -102,12 +102,13 @@ static bool draw(float dt) {
   updateFade(now);
   bool dimming = updateBacklight(now, dt);
   uiAlpha = 1;
-  frameShift = bootShown ? 0 : pageOffset(now);  // avant de dessiner : la page bascule à mi-transition
+  frameShift = pageOffset(now);  // avant de dessiner : la page bascule à mi-transition
   if (bootShown) {
+    uiAlpha = pageAlpha;  // glissé vers une page : l'écran d'attente part comme une page
     uiBackground();
     drawBoot(now);
     pushFrame();
-    return !bootAnimStatic() || linkedAt || fadeStart || dimming;  // logo ou GIF animé ; image fixe : 4 images/s suffisent
+    return true;  // logo animé
   }
   std::string caller;
   if (ancsCall(caller)) {  // appel entrant : prioritaire sur toutes les pages
@@ -169,7 +170,6 @@ void setup() {
   ancsSelfTest();
   gbSelfTest();
   cleanTextSelfTest();
-  bootAnimSelfTest();
   goveeSelfTest();
   otaSelfTest();
   webuiSelfTest();
@@ -184,7 +184,6 @@ void setup() {
   M5Dial.Speaker.setVolume(255);  // pleine puissance, comme le firmware d'usine
   displayInit();  // buffers d'affichage AVANT le BLE : blocs contigus en SRAM interne
   uiInit();       // polices Manrope (tables de glyphes en RAM, images en flash)
-  bootAnimInit();
   startBle();
   goveeInit();
   lastInput = millis();
@@ -195,7 +194,6 @@ void loop() {
   M5Dial.update();
   if (needSetup) lastInput = millis();  // téléphone connecté : écran rallumé (il était atténué pendant l'attente) avant l'animation de validation
   startSetup();  // téléphone connecté et chiffré : découverte GATT en tâche de fond
-  bootAnimService();  // image / GIF de démarrage envoyé depuis le web flasher (USB)
   static Link prevLink = LINK_NONE;
   if (linkMode == LINK_NONE && prevLink != LINK_NONE) { ancsReset(); bootSkipped = false; }  // retour à l'attente
   prevLink = linkMode;
@@ -234,12 +232,15 @@ void loop() {
   }
 
   int ux = t.x, uy = t.y;
-  // Écran de démarrage (aucun téléphone) : appui, tap ou glissement = ouvrir les pages quand même
-  if (bootShown && !linkedAt && !fadeStart && (btnClick || t.wasClicked() || t.wasFlicked() || t.wasDragged())) {
-    bootSkipped = true;
-    haptic(0);
+  // Écran de démarrage (aucun téléphone) : glissement vertical = page suivante / précédente directement ; appui, tap
+  // ou glissement horizontal = ouvrir les pages (fondu)
+  if (bootShown && !linkedAt && !fadeStart && !pageDir) {
+    bool swipe = t.wasFlicked() || t.wasDragged();
+    float dx = t.distanceX(), dy = t.distanceY();
+    if (swipe && fabsf(dy) > fabsf(dx) && fabsf(dy) > SWIPE_MIN_PX) startPageSlide(dy < 0 ? -1 : +1);
+    else if (btnClick || t.wasClicked() || swipe) bootSkipped = true;
+    if (pageDir || bootSkipped) { haptic(0); dirty = true; }
     btnClick = false;
-    dirty = true;
   }
   if (call) {  // appel entrant : rond vert / rouge, ou molette (appui = décrocher, appui long = refuser)
     int b = t.wasClicked() ? callButtonAt(ux, uy) : 0;

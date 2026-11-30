@@ -21,12 +21,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install platformio esptool==4.8.1
-      # Conversion image / GIF -> images de démarrage : même code dans le web flasher et la Web UI, à garder identique
-      - name: Same image converter in docs/index.html and src/webui_page.h
-        run: |
-          f() { awk '/function lzw\(/{p=1} /let loadN/{p=0} p' "$1" | sed 's/^ *//' | grep -v '^$\|^const BOOT_CAP'; }
-          [ "$(f src/webui_page.h | wc -l)" -gt 40 ]  # le bloc est bien trouvé
-          diff <(f src/webui_page.h) <(f docs/index.html)
       - name: Version (manifeste du flasheur + firmware) = dernier tag v* (+ commits depuis), sinon 1.<nombre de commits>.0
         run: |
           V=$(git describe --tags --match 'v*' 2>/dev/null | sed 's/^v//')

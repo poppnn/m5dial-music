@@ -136,7 +136,7 @@ static void tap(int x, int y, uint8_t) {
     if (cur.shuffle >= 0 && abs(x - SHUF_X) < 18) { sendCmd(CMD_SHUFFLE); return; }
     if (cur.repeat >= 0 && abs(x - REP_X) < 18) { sendCmd(CMD_REPEAT); return; }
   }
-  click();  // tout de suite : plus d'attente d'un double tap
+  // ailleurs : rien. Play / pause à la molette seulement (un toucher par mégarde ne coupe plus la musique)
 }
 
 extern const PageOps musicPage = {draw, volumeWheel, click, swipeX, tap};

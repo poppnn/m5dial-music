@@ -11,9 +11,8 @@ Bluetooth (BLE) media remote on the M5Stack M5Dial (ESP32-S3), for **iPhone, And
 
 **One firmware per platform**, picked in the [web flasher](https://poppnn.github.io/m5dial-music/) (iPhone by
 default): each one only runs what its platform needs. When updating, leave **"Erase device"** unchecked in the
-web flasher: settings, paired phones and the boot image are kept (ticked, the whole M5Dial is wiped). After that,
-updates can also come **over the air** through the phone's hotspot (Settings › Update). The first install with the
-OTA layout moves the boot image partition: send the boot image again once.
+web flasher: settings and paired phones are kept (ticked, the whole M5Dial is wiped). After that,
+updates can also come **over the air** through the phone's hotspot (Settings › Update).
 
 | Firmware | Bluetooth name | Track info, notifications | Build |
 |---|---|---|---|
@@ -38,7 +37,7 @@ It reads what Windows shows in its media panel (Spotify, Apple Music, browser...
 is set in the **Web UI** (Page order); the first one opens after the boot screen.
 
 - Wheel: volume − / + (LED: brightness or hue)
-- Wheel press or screen tap: play / pause (LED: on / off, Stopwatch: start / pause)
+- Wheel press: play / pause, the wheel only (a touch never pauses the music). LED: on / off, Stopwatch: start / pause (press or tap)
 - Short hold (0.6 s) on the wheel: LED page, switch the wheel between brightness and hue
 - Hold (2 s) on the wheel: power off on battery (on USB: deep sleep, unplug / replug to restart)
 - Battery saving: screen dims after 20 s without input (any input wakes it), automatic power off after 10 min
@@ -47,7 +46,6 @@ is set in the **Web UI** (Page order); the first one opens after the boot screen
 - Music screen: time of day, NOW PLAYING / PAUSED, title, artist, a **transport row** (⏮, play / pause in an accent
   disc, ⏭: tap them), elapsed and remaining time, and the progress arc (round ends).
 - iPhone: **shuffle** and **repeat** icons at the bottom (accent = on, a "1" badge = repeat one): tap them to change.
-  A tap elsewhere = play / pause.
 - Turning the wheel for the volume turns the outer ring white and moves it to the level (iPhone), then it fades
   back to the page's own ring; no other screen.
 
@@ -122,8 +120,7 @@ Close the Govee Home app: the bar only accepts one connection.
     shown on the M5Dial (`http://172.20.10.x` on an iPhone hotspot) in the phone's browser. The page changes every
     setting (same as here, plus the **page order**, LED colour, hue and brightness, and the hotspot), **exports** them as a JSON file
     and **imports** one (all values checked first: a wrong file changes nothing), **checks for and installs a firmware update** (progress shown on the page and on the M5Dial, which restarts at the end), lists the paired devices
-    ("Forget": done at the next restart, Bluetooth being off meanwhile) and sends a **boot image or GIF** (same as
-    the web flasher, converted in the phone's browser, animated GIFs included on Safari). Bluetooth is off during the session; "Done", a press on the
+    ("Forget": done at the next restart, Bluetooth being off meanwhile). Bluetooth is off during the session; "Done", a press on the
     M5Dial or 15 minutes without use restarts it. No password on the page: only devices on your hotspot reach it.
   - Brightness: day, night or **auto** (night between "Night from" and "Night until", 21:00 → 7:00 by default,
     from the iPhone time; unknown time = day).
@@ -157,21 +154,12 @@ through a fixed pill.
 ## Boot screen
 
 While no device is connected, the M5Dial shows a logo (by default three concentric gradient arcs turning at
-different speeds), its Bluetooth name and "Waiting for phone". **Press to open**: a press, tap or swipe opens the pages anyway, without a phone (LEDs,
+different speeds), its Bluetooth name and "Waiting for phone". **Press to open**: a press or tap opens the pages anyway, a swipe up / down goes straight to the next / previous page, without a phone (LEDs,
 stopwatch, clock, settings; the Music page says "No phone"). When the phone connects later, the UI stays; when it
 disconnects, the boot screen comes back. Hold 2 s = power off, as everywhere. On connection from the boot screen, an accent badge pops
 up with a check mark drawing itself and a ring expanding towards the edge (0.8 s), and a fade leads to the UI. The Bluetooth setup (GATT discovery) runs in the background meanwhile, so
 the screen never freezes.
 
-**Boot image or GIF from the browser** (no build needed): on https://poppnn.github.io/m5dial-music/, section 6, pick a
-picture or an animated GIF (up to 300 frames), then "Send to the M5Dial" with the M5Dial on USB-C (Chrome or Edge: Web Serial), or send it from the Web UI. The page decodes the GIF
-itself (it does not rely on the browser: Safari and Firefox work too), turns it into JPEG frames, lowers the JPEG
-quality and then the frame count by itself if it does not fit, and the M5Dial stores them in its own flash partition
-(`bootanim`, 1.9 MB, `partitions.csv`: the rest holds two 3 MB app slots for the over-the-air update); it is then
-shown full screen **in the background** while waiting for the phone: the texts are drawn over
-it (no cropping needed). "Remove the boot image" goes back to the logo. This needs firmware 1.1 or later
-installed with the web flasher's full install (it adds the partition; settings are kept). The image stays through
-firmware updates.
 
 ## Steering wheel mount (3D printed)
 
@@ -329,7 +317,6 @@ To do next (owner's list):
 - [ ] Test the **Android** firmware with Gadgetbridge (does it accept "Bangle.js M5Dial", track info, notifications,
       calls).
 - [ ] Test the **Windows** firmware with the PC app (`tools/windows`).
-- [ ] Boot GIF: try a GIF again (decoded by the page now) and, if it still fails, send the message shown under the buttons.
 - [ ] Publish the print files on **MakerWorld** and add the link here and on the web flasher.
 - [ ] Add photos to `docs/img/` (wheel, pages, mount).
 - [ ] Later: battery level (needs a voltage divider to an ADC pin).
@@ -348,5 +335,5 @@ To do next (owner's list):
   fill that gap with the Bangle.js text protocol (`src/gb.cpp`).
 - Encoder pulses per detent: 2 on this M5Dial; adjust in Settings › Wheel if one detent does not give one step.
 - Code: `src/main.cpp` (loop, gestures, pages), `ble_phone` (AMS + HID + CTS), `ancs` (calls, notifications), `gb` (Gadgetbridge / PC app lines),
-  `govee`, `display` (DMA rendering), `encoder` (wheel on the PCNT hardware counter), `bootanim` (boot image over USB and Web UI), `webui`, `ota`, `clock`, `power`, `settings` (NVS), `pages/` (one file per page).
+  `govee`, `display` (DMA rendering), `encoder` (wheel on the PCNT hardware counter), `webui`, `ota`, `clock`, `power`, `settings` (NVS), `pages/` (one file per page).
   Settings defaults: `src/config.h`. Code comments are in French.
