@@ -1,4 +1,6 @@
-// Page de la Web UI (servie telle quelle par webui.cpp). Image de démarrage : même format "M5BA" que le web flasher
+// Page de la Web UI (servie telle quelle par webui.cpp), au style du design system M5Dial Fluid : elle prend l'accent
+// choisi pour l'écran (aperçu en direct dans la liste Accent). Police Manrope chargée sans bloquer l'affichage (si le
+// téléphone n'a pas de données, police du système). Image de démarrage : même format "M5BA" que le web flasher
 // (src/bootanim.h), fabriqué ici dans le navigateur du téléphone : JPEG 240 x 240 plein écran (en arrière-plan, l'anneau
 // par-dessus) ; GIF animé décodé par la page elle-même (Safari n'a pas ImageDecoder), qualité puis nombre d'images réduits
 // jusqu'à tenir dans la partition. Même code que docs/index.html (bootFrames).
@@ -8,19 +10,36 @@
 static const char WEBUI_PAGE[] PROGMEM = R"HTML(<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M5Dial</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500..800&display=swap" media="print" onload="this.media='all'">
 <style>
-:root{--bg:#111;--card:#1c1c1e;--fg:#f2f2f2;--mute:#9a9a9f;--acc:#ff8c1a;--line:#333}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,sans-serif}
-main{max-width:560px;margin:0 auto;padding:16px}h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
-section{background:var(--card);border-radius:14px;padding:14px 16px;margin:14px 0}
-label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}
-label:last-child{border-bottom:0}select,input{font:inherit;color:var(--fg);background:#2c2c2e;border:1px solid #444;border-radius:8px;padding:7px 9px;min-height:40px;max-width:60%}
-input[type=range]{padding:0;background:none;border:0;width:55%}button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;min-height:44px;background:var(--acc);color:#111;cursor:pointer}
-button.ghost{background:#2c2c2e;color:var(--fg)}button:disabled{opacity:.35;cursor:default}.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-.muted{color:var(--mute);font-size:14px}#msg{min-height:22px}.dev{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
-canvas{width:120px;height:120px;border-radius:50%;background:#000}progress{width:100%;accent-color:var(--acc)}
+:root{color-scheme:dark;--g:#0b0b0f;--s1:#17171d;--s2:#23232b;--ln:#2e2e38;--ink:#f5f5f7;--i2:#b3b3be;--i3:#8a8a97;--on:#0b0b0f;--a:#ff7a45;--b:#ff2e7e;--gr:linear-gradient(135deg,var(--a),var(--b))}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:500 16px/1.45 Manrope,system-ui,-apple-system,sans-serif;background:var(--g) radial-gradient(130% 50% at 50% -10%,color-mix(in srgb,var(--b) 24%,transparent),transparent 75%) no-repeat}
+main{max-width:560px;margin:0 auto;padding:20px 16px 32px}header{display:flex;align-items:center;gap:16px;margin:8px 0 14px}
+header svg{width:64px;height:64px;flex:none}h1{font-size:30px;font-weight:800;letter-spacing:-.03em;margin:0;line-height:1.1}
+h2,.cap{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--i3);margin:0 0 6px}
+#fw{display:inline-block;margin:4px 0 0;padding:2px 10px;border-radius:99px;background:var(--s2);border:1px solid var(--ln);font-size:12px;font-weight:700;color:var(--i2)}
+#fw:empty{display:none}#msg{min-height:22px;margin:0 0 4px;color:var(--a);font-weight:600}
+section{background:var(--s1);border:1px solid var(--ln);border-radius:24px;padding:16px 18px;margin:12px 0}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--ln)}
+label:last-child{border-bottom:0}select,input{font:inherit;font-weight:600;color:var(--ink);background:var(--s2);border:1px solid var(--ln);border-radius:99px;padding:7px 14px;min-height:40px;max-width:60%}
+input[type=range]{padding:0;background:none;border:0;width:55%;accent-color:var(--a)}input[type=checkbox]{accent-color:var(--a);width:22px;height:22px}
+button{font:inherit;font-weight:700;border:0;border-radius:99px;padding:10px 20px;min-height:44px;background:var(--gr);color:var(--on);cursor:pointer}
+button.ghost{background:var(--s2);color:var(--ink);border:1px solid var(--ln);padding:8px 16px}button:disabled{opacity:.35;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}.muted{color:var(--i3);font-size:14px;margin:0 0 6px}
+.dev{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-weight:600}
+canvas{width:120px;height:120px;border-radius:50%;background:#000;box-shadow:0 0 0 5px var(--s2)}
+progress{width:100%;height:6px;border:0;border-radius:99px;overflow:hidden;appearance:none;background:var(--s2)}
+progress::-webkit-progress-bar{background:var(--s2)}progress::-webkit-progress-value{background:var(--gr)}progress::-moz-progress-bar{background:var(--gr)}
+input[type=file]{max-width:100%;border:0;background:none;padding:0;color:var(--i2);font-size:14px}
+input[type=file]::file-selector-button{font:inherit;font-weight:700;color:var(--ink);background:var(--s2);border:1px solid var(--ln);border-radius:99px;padding:7px 14px;margin-right:10px}
+#done{width:100%}
 </style></head><body><main>
-<h1>M5Dial</h1><p class="muted" id="fw"></p>
+<header><svg viewBox="0 0 240 240" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs>
+<circle cx="120" cy="120" r="120" fill="#141518"/><circle cx="120" cy="120" r="104" fill="var(--g)"/><circle cx="120" cy="120" r="84" fill="none" stroke="var(--s2)" stroke-width="12"/>
+<path d="M120 36A84 84 0 1 1 47 162" fill="none" stroke="url(#g)" stroke-width="12" stroke-linecap="round"/><circle cx="120" cy="120" r="30" fill="url(#g)"/>
+<rect x="107" y="105" width="9" height="30" rx="3" fill="var(--on)"/><rect x="124" y="105" width="9" height="30" rx="3" fill="var(--on)"/></svg>
+<div><p class="cap">Web UI</p><h1>M5Dial</h1><p id="fw"></p></div></header>
 <p id="msg" role="status" aria-live="polite"></p>
 <section><h2>Firmware update</h2><p class="muted" id="otaInfo">Downloads the latest firmware through this hotspot (mobile data on).</p>
 <progress id="otaProg" max="1" value="0" hidden></progress>
@@ -43,11 +62,13 @@ canvas{width:120px;height:120px;border-radius:50%;background:#000}progress{width
 </main><script>
 const $=id=>document.getElementById(id);let cfg={},frames=[],order=[];
 const msg=t=>$("msg").textContent=t;
+const ACC=[["#ff7a45","#ff2e7e"],["#3ee0ff","#4a6dff"],["#d4ff4a","#2fe39a"],["#ffd84a","#ff8f3d"],["#ffb3c2","#ff4d6d"],["#ffffff","#9d9dab"]];
+const accent=i=>{const c=ACC[i]||ACC[0];document.documentElement.style.setProperty("--a",c[0]);document.documentElement.style.setProperty("--b",c[1])};
 const opts={encSteps:[[1,"1 pulse"],[2,"2 pulses"],[3,"3 pulses"],[4,"4 pulses"]],
-dimAfterS:[[0,"never"],[10,"10 s"],[20,"20 s"],[30,"30 s"],[60,"60 s"],[120,"120 s"]],sleepAfterMin:[[0,"never"],[5,"5 min"],[10,"10 min"],[20,"20 min"],[30,"30 min"],[60,"60 min"]],
+dimAfterS:[[0,"Never"],[10,"10 s"],[20,"20 s"],[30,"30 s"],[60,"60 s"],[120,"120 s"]],sleepAfterMin:[[0,"Never"],[5,"5 min"],[10,"10 min"],[20,"20 min"],[30,"30 min"],[60,"60 min"]],
 briDay:[10,20,30,40,50,60,70,80,90,100].map(v=>[v,v+" %"]),briNight:[5,10,15,20,30,40,50].map(v=>[v,v+" %"]),
-briMode:[[0,"day"],[1,"night"],[2,"auto"]],nightFrom:[...Array(24).keys()].map(h=>[h,h+":00"]),nightTo:[...Array(24).keys()].map(h=>[h,h+":00"]),
-notifMode:[[0,"off"],[1,"sender"],[2,"full"]],haptic:[[1,"on"],[0,"off"]]};
+briMode:[[0,"Day"],[1,"Night"],[2,"Auto"]],nightFrom:[...Array(24).keys()].map(h=>[h,h+":00"]),nightTo:[...Array(24).keys()].map(h=>[h,h+":00"]),
+notifMode:[[0,"Off"],[1,"Sender"],[2,"Full"]],haptic:[[1,"On"],[0,"Off"]]};
 const names={encSteps:"Wheel",dimAfterS:"Dim after",sleepAfterMin:"Power off",briDay:"Day level",briNight:"Night level",
 briMode:"Brightness",nightFrom:"Night from",nightTo:"Night until",notifMode:"Notifications",accent:"Accent",haptic:"Click"};
 function sel(key,list){const s=document.createElement("select");s.id="f_"+key;
@@ -55,9 +76,9 @@ function sel(key,list){const s=document.createElement("select");s.id="f_"+key;
  for(const [v,t] of list){const o=new Option(t,v);o.selected=v==cfg[key];s.add(o)}return s}
 function row(parent,text,el){const l=document.createElement("label");l.append(text,el);parent.append(l)}
 function render(){
- $("fw").textContent="Firmware "+cfg.firmware;const set=$("set");set.textContent="";
+ $("fw").textContent="Firmware v"+cfg.firmware;const set=$("set");set.textContent="";
  opts.accent=cfg.accents.map((n,i)=>[i,n]);
- for(const k in names)row(set,names[k],sel(k,opts[k]));
+ for(const k in names)row(set,names[k],sel(k,opts[k]));accent(cfg.accent);$("f_accent").onchange=e=>accent(+e.target.value);
  const led=$("led");led.textContent="";
  row(led,"Colour",sel("ledColor",cfg.ledColors.map((n,i)=>[i,n])));
  const c=document.createElement("input");c.type="checkbox";c.id="f_ledCustom";c.checked=!!cfg.ledCustom;c.style.minHeight="auto";row(led,"Use hue instead",c);
