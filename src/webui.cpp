@@ -9,7 +9,6 @@
 #include <vector>
 #include "webui.h"
 #include "webui_page.h"
-#include "bootanim.h"
 #include "config.h"
 #include "gb.h"
 #include "govee.h"
@@ -58,7 +57,7 @@ std::string configJson() {
        ",\"briDay\":" + list(BRI_DAY_OPTS) + ",\"briNight\":" + list(BRI_NIGHT_OPTS) + "},\"devices\":[";
   for (size_t i = 0; i < devs.size(); i++)
     o += std::string(i ? "," : "") + "{\"id\":" + jsonStr(devs[i].id) + ",\"name\":" + jsonStr(devs[i].name) + "}";
-  return o + "],\"bootCapacity\":" + std::to_string(bootAnimCapacity()) + "}";
+  return o + "]}";
 }
 
 // Champ numérique entier : absent = on garde la valeur ; présent mais pas un nombre dans [lo, hi] = refusé.
@@ -125,20 +124,10 @@ static WebServer* server = nullptr;
 static uint32_t lastReq = 0;
 static std::string otaVer;        // version publiée, lue par /ota/check
 static bool otaWanted = false, otaBusy = false;
-static bool bootOk = false;
 
 static void sendJson(int code, const std::string& body) {
   lastReq = millis();
   server->send(code, "application/json", body.c_str());
-}
-
-static void onUpload() {  // image de démarrage : écrite dans la partition au fil de la réception
-  HTTPUpload& u = server->upload();
-  lastReq = millis();
-  if (u.status == UPLOAD_FILE_START) bootOk = !otaBusy && bootAnimBegin(server->arg("n").toInt());  // 8 Ko de RAM
-  else if (u.status == UPLOAD_FILE_WRITE) bootOk = bootOk && bootAnimWrite(u.buf, u.currentSize);
-  else if (u.status == UPLOAD_FILE_END) { bool e = bootAnimEnd(); bootOk = bootOk && e; }
-  else if (u.status == UPLOAD_FILE_ABORTED) { bootAnimEnd(); bootOk = false; }
 }
 
 void webuiRun() {
@@ -162,8 +151,6 @@ void webuiRun() {
       if (devs[i].id == id) { bondForgetLater(id); devs.erase(devs.begin() + i); return sendJson(200, configJson()); }
     sendJson(404, "{\"error\":\"device\"}");
   });
-  web.on("/boot", HTTP_POST, [] { sendJson(bootOk ? 200 : 400, bootOk ? "{}" : "{\"error\":\"image\"}"); }, onUpload);
-  web.on("/boot/clear", HTTP_POST, [] { bootAnimClear(); sendJson(200, "{}"); });
   // Mise à jour : vérifier (version publiée), puis installer ; l'écran du M5Dial est relayé par /ota/status.
   web.on("/ota/check", HTTP_POST, [] {
     // Pendant une installation (page rechargée) : 2e connexion TLS à côté du téléchargement (pas de PSRAM), et ce

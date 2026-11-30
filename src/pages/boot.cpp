@@ -2,7 +2,6 @@
 #include <algorithm>
 #include "pages.h"
 #include "../anim.h"
-#include "../bootanim.h"
 #include "../config.h"
 #include "../display.h"
 #include "../power.h"
@@ -40,13 +39,11 @@ static void drawArcsLogo(uint32_t now) {
   }
 }
 
-// Logo (ou image en arrière-plan), nom Bluetooth à choisir, "Waiting for phone", puce "Press to open".
+// Logo, nom Bluetooth à choisir, "Waiting for phone", puce "Press to open".
 void drawBoot(uint32_t now) {
   const int c = 120;
   if (linkedAt) { drawLinked(now - linkedAt); return; }
-  bool custom = bootAnimDraw(now);  // image ou GIF envoyé (web flasher, Web UI) : plein écran, en arrière-plan
-  if (custom) canvas.fillSmoothRoundRect(30, 140, 180, 88, 24, uiCol(UI_GROUND));  // textes lisibles sur l'image
-  else drawArcsLogo(now);
+  drawArcsLogo(now);
   uiText(uiFit(BLE_NAME, 190, F_TITLE), c, 160, F_TITLE, UI_INK);  // nom à choisir dans les réglages Bluetooth
   uiText("Waiting for phone", c, 182, F_BODY, UI_INK3);
   uiChip(212, "Press to open", 0, rgb565(ACCENT_RGB[settings.accent][0]));  // pages sans téléphone (LED, chrono...)

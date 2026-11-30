@@ -1,6 +1,6 @@
 # Flash 8 Mo du StampS3 : 2 emplacements d'application de 3 Mo (mise à jour OTA : la nouvelle s'écrit dans l'autre,
-# src/ota.cpp), NVS au même endroit (réglages conservés), "bootanim" sur le reste (1,9 Mo) pour l'image / le GIF de
-# démarrage envoyé depuis le web flasher (src/bootanim.cpp).
+# src/ota.cpp), NVS au même endroit (réglages conservés). "bootanim" (1,9 Mo) ne sert plus (image de
+# démarrage supprimée) : gardée pour que la table reste celle des M5Dial déjà installés (mise à jour OTA possible).
 # Name,   Type, SubType,  Offset,   Size
 nvs,      data, nvs,      0x9000,   0x5000,
 otadata,  data, ota,      0xe000,   0x2000,
