@@ -11,3 +11,9 @@ void wifiSession(const char* title);
 void show(const char* title, const std::string& line, float progress = -1, const std::string& line2 = "");
 void otaSelfTest();  // saisie du mot de passe à la molette
 void otaRun();  // Réglages > Update : prend tout l'écran, ne revient pas (redémarre à la fin, même en cas d'échec)
+// Wi-Fi déjà connecté (Update, Web UI) : attend qu'Internet réponde, lit la version publiée. "" = ok (ver rempli),
+// sinon la raison de l'échec.
+std::string otaLatest(std::string& ver);
+// Télécharge et installe cette version, puis redémarre (ne revient pas). hook : appelé en continu (Web UI).
+[[noreturn]] void otaInstall(const std::string& version, void (*hook)() = nullptr);
+std::string otaStatusJson();  // ce que montre l'écran : {"title","line","line2","progress"}
