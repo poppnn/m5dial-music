@@ -7,7 +7,6 @@
 #include "../display.h"
 #include "../power.h"
 #include "../settings.h"
-#include "../logo.h"
 #include "../ui.h"
 
 extern const PageOps musicPage, ledPage, chronoPage, clockPage, systemPage, settingsPage;
@@ -47,7 +46,6 @@ void drawBoot(uint32_t now) {
   if (linkedAt) { drawLinked(now - linkedAt); return; }
   bool custom = bootAnimDraw(now);  // image ou GIF envoyé (web flasher, Web UI) : plein écran, en arrière-plan
   if (custom) canvas.fillSmoothRoundRect(30, 140, 180, 88, 24, uiCol(UI_GROUND));  // textes lisibles sur l'image
-  else if (LOGO_W) canvas.pushImage(c - LOGO_W / 2, 92 - LOGO_H / 2, LOGO_W, LOGO_H, logo_data);
   else drawArcsLogo(now);
   uiText(uiFit(BLE_NAME, 190, F_TITLE), c, 160, F_TITLE, UI_INK);  // nom à choisir dans les réglages Bluetooth
   uiText("Waiting for phone", c, 182, F_BODY, UI_INK3);
