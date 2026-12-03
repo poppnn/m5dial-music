@@ -334,8 +334,8 @@ static std::string httpFail(int code, WiFiClientSecure& client) {
   return out + ", " + ramFree();
 }
 
-std::string otaLatest(std::string& ver) {
-  if (!waitInternet()) return "No internet: mobile data on?";
+// Petit fichier texte de OTA_BASE (version publiée) : une ligne, 40 caractères au plus. "" si lu.
+static std::string fetchVersion(const char* file, std::string& ver) {
   std::string err;
   for (int i = 1; i <= VERSION_TRIES; i++) {  // nouvel essai : le premier échoue parfois juste après la connexion
     show("Checking", "Latest version...", -1, i > 1 ? "try " + std::to_string(i) + "/" + std::to_string(VERSION_TRIES) : "");
@@ -344,7 +344,7 @@ std::string otaLatest(std::string& ver) {
     HTTPClient http;
     http.setTimeout(READ_TIMEOUT_MS);
     http.setReuse(false);  // connexion fermée (et sa mémoire TLS rendue) avant le téléchargement
-    if (!http.begin(client, OTA_BASE "version.txt")) return "Bad address";
+    if (!http.begin(client, (std::string(OTA_BASE) + file).c_str())) return "Bad address";
     int code = http.GET();
     if (code == HTTP_CODE_OK) {
       String v = http.getString();
@@ -362,6 +362,11 @@ std::string otaLatest(std::string& ver) {
     if (i < VERSION_TRIES) idle(2000);
   }
   return "Version: " + err;
+}
+
+std::string otaLatest(std::string& ver) {
+  if (!waitInternet()) return "No internet: mobile data on?";
+  return fetchVersion("version.txt", ver);
 }
 
 // Télécharge OTA_BASE + file et le passe à put(données, n, position). Renvoie la taille reçue ; en cas d'échec,
@@ -428,13 +433,15 @@ static bool relayPut(const uint8_t* b, int n, int off) {
   return esp_partition_write(relayPart, off, b, n) == ESP_OK;
 }
 
-// true si une nouvelle image du relais vient d'être téléchargée
-static bool relayDownload(const std::string& ver) {
+// true si une nouvelle image du relais vient d'être téléchargée. Sa version (ota/relay.txt) ne change qu'avec son code :
+// pas de téléchargement, ni d'envoi au relais, à chaque mise à jour du M5Dial.
+static bool relayDownload() {
+  std::string ver;
   relayPart = lightsImagePart();
-  if (!relayPart || lightsImageVersion() == ver) return false;
+  if (!relayPart || !fetchVersion("relay.txt", ver).empty() || lightsImageVersion() == ver) return false;
   lightsImageSave(0, "");  // invalide tant qu'elle n'est pas complète
   relayErased = 0;
-  int got = fetch("relay.bin", "Relay v" + ver, relayPart->size, relayPut, [] {});
+  int got = fetch("relay.bin", "Relay " + ver, relayPart->size, relayPut, [] {});
   if (got) lightsImageSave(got, ver);
   return got > 0;
 }
@@ -443,7 +450,7 @@ static bool relayDownload(const std::string& ver) {
 void otaInstall(const std::string& version, void (*hook)()) {
   idleHook = hook;
 #ifdef TARGET_HEADLIGHTS
-  relayDownload(version);  // le firmware du relais aussi, que la mise à jour vienne des Réglages ou de la Web UI
+  relayDownload();  // le firmware du relais aussi, que la mise à jour vienne des Réglages ou de la Web UI
 #endif
   std::string ver = "v" + version;
   // Emplacement et tampon d'écriture (4 Ko) réservés AVANT la connexion TLS du téléchargement : pendant qu'elle est
@@ -468,7 +475,7 @@ void otaRun() {
   if (!err.empty()) finish("Error", err, ramFree(), 6000);
   if (ver == FW_VERSION) {
 #ifdef TARGET_HEADLIGHTS
-    if (relayDownload(ver)) finish("Up to date", "v" + ver, "Relay: open Headlights");
+    if (relayDownload()) finish("Up to date", "v" + ver, "Relay: open Headlights");
 #endif
     finish("Up to date", "v" + ver);
   }
