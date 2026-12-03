@@ -143,12 +143,13 @@ static void sendState() {
 }
 
 static File upFile;
-static String upErr;
+static String upErr, upName;
 
 static void onUpload() {  // reçu dans /tmp.sub, gardé seulement s'il se lit
   HTTPUpload& u = web.upload();
   if (u.status == UPLOAD_FILE_START) {
     upErr = slotArg() < 0 ? "slot" : "";
+    upName = u.filename;
     upFile = LittleFS.open("/tmp.sub", "w");
     if (!upFile) upErr = "storage";
   } else if (u.status == UPLOAD_FILE_WRITE) {
@@ -176,6 +177,11 @@ static void uploadDone() {
   }
   LittleFS.remove(path(i));
   LittleFS.rename("/tmp.sub", path(i));
+  // Le mode prend le nom du fichier ("Yellow.sub" : "Yellow"), modifiable ensuite
+  int dot = upName.lastIndexOf('.');
+  if (dot > 0) upName.remove(dot);
+  upName.trim();
+  if (!upName.isEmpty()) prefs.putString(("n" + String(i)).c_str(), upName.substring(0, 20));
   publishNames();
   web.send(200, "application/json", "{}");
 }
