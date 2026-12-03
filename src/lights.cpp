@@ -7,6 +7,7 @@
 #include <mutex>
 #include "lights.h"
 #include "app.h"
+#include "config.h"
 
 // Mêmes UUID que le relais
 static const char* SVC_UUID = "6a3e0001-1f5b-4c4e-9a63-0e1c5d2b7f10";
@@ -17,6 +18,7 @@ static NimBLEClient* client = nullptr;
 static NimBLERemoteCharacteristic* modeChr = nullptr;
 static NimBLEAddress addr;
 static volatile bool found = false, connecting = false;
+static volatile bool known = false, wanted = false;  // adresse déjà vue ; page Phares ouverte (ou quittée à l'instant)
 static uint32_t retryAt = 0;
 static std::mutex mtx;
 static std::string names[LIGHT_MODES];
@@ -35,8 +37,11 @@ static void setNames(const std::string& v) {  // tâche BLE (notification) ou t�
 bool lightsScanResult(const NimBLEAdvertisedDevice* d) {
   if (!d->isAdvertisingService(NimBLEUUID(SVC_UUID))) return false;
   addr = d->getAddress();
-  found = true;
-  NimBLEDevice::getScan()->stop();
+  known = true;
+  if (wanted) {  // hors de la page Phares (scan de la page LED) : adresse gardée, le scan continue pour les LED
+    found = true;
+    NimBLEDevice::getScan()->stop();
+  }
   return true;
 }
 
@@ -183,10 +188,27 @@ static void connectTask(void*) {
   vTaskDelete(nullptr);
 }
 
+// Connecté seulement sur la page (et OFF_PAGE_MS après l'avoir quittée, pour passer d'une page à l'autre sans
+// reconnecter) : le M5Dial n'a que 3 connexions Bluetooth, le téléphone doit toujours garder la sienne.
 void lightsService(bool lightsPage) {
-  if (modeChr && client && client->isConnected()) return;
+  uint32_t now = millis();
+  static uint32_t pageAt = 0;
+  static bool wasWanted = false;
+  if (lightsPage) pageAt = now | 1;
+  bool want = pageAt && now - pageAt < OFF_PAGE_MS;
+  wanted = want;
+  if (want && !wasWanted) {  // arrivée sur la page : adresse connue = connexion directe, sinon scan tout de suite
+    found = known;
+    retryAt = now - 5000;
+  }
+  wasWanted = want;
+  if (modeChr && client && client->isConnected()) {
+    if (!want && !connecting) client->disconnect();  // page quittée : la place est rendue
+    return;
+  }
   if (connecting) return;
   if (modeChr) { modeChr = nullptr; dirty = true; }  // relais perdu (hors de portée, coupé, ou il a refusé ce M5Dial)
+  if (!want) { found = false; return; }
   if (found) {
     found = false;
     connecting = true;
