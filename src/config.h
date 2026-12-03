@@ -16,6 +16,10 @@
 #define TARGET_APPLE 0
 #define FW_VARIANT "Windows"
 #define BLE_NAME   "M5Dial Music"
+#elif defined(TARGET_HEADLIGHTS)  // iPhone + page Phares (relais ESP32-C3 + CC1101, dossier headlights/)
+#define TARGET_APPLE 1
+#define FW_VARIANT "iPhone + headlights"
+#define BLE_NAME   "M5Dial Music"
 #else
 #define TARGET_APPLE 1
 #define FW_VARIANT "iPhone"

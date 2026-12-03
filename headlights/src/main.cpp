@@ -1,0 +1,264 @@
+// Relais phares (ESP32-C3 SuperMini + CC1101). Le M5Dial (firmware "iPhone + phares") s'y connecte en Bluetooth et
+// écrit le mode choisi (0..3) ; le C3 émet le fichier .sub du Flipper Zero de ce mode, comme la télécommande d'origine.
+// Bouton BOOT : Wi-Fi "M5Dial Phares" (http://192.168.4.1) pour envoyer les 4 fichiers, les nommer et les essayer ;
+// encore un appui (ou 10 min après le départ du téléphone) : Wi-Fi coupé. LED bleue : allumée pendant le Wi-Fi, éteinte à l'émission.
+// Seul le premier M5Dial connecté est accepté ensuite (adresse mémorisée ; "Forget the M5Dial" dans la Web UI).
+#include <Arduino.h>
+#include <ELECHOUSE_CC1101_SRC_DRV.h>
+#include <LittleFS.h>
+#include <NimBLEDevice.h>
+#include <Preferences.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include "sub.h"
+#include "page.h"
+
+// Câblage CC1101 -> SuperMini (VCC sur 3V3, surtout pas 5 V)
+#define PIN_SCK  4
+#define PIN_MISO 5
+#define PIN_MOSI 6
+#define PIN_CSN  7
+#define PIN_GDO0 3   // données à émettre (mode asynchrone)
+#define PIN_LED  8   // LED bleue de la carte, allumée à l'état bas
+#define PIN_BOOT 9   // bouton BOOT, appuyé = bas
+
+#define SLOTS 4
+#define AP_SSID "M5Dial Phares"
+#define AP_PASS "phares2026"   // Wi-Fi ouvert seulement après un appui sur BOOT (accès à la voiture)
+#define AP_IDLE_MS 600000  // Wi-Fi coupé 10 min après le départ du téléphone
+
+// Mêmes UUID dans le firmware du M5Dial (src/lights.cpp)
+#define SVC_UUID   "6a3e0001-1f5b-4c4e-9a63-0e1c5d2b7f10"
+#define MODE_UUID  "6a3e0002-1f5b-4c4e-9a63-0e1c5d2b7f10"  // écriture : 1 octet, mode 0..3
+#define NAMES_UUID "6a3e0003-1f5b-4c4e-9a63-0e1c5d2b7f10"  // lecture / notification : "nom\nnom\nnom\nnom" ("" = vide)
+
+static Preferences prefs;
+static WebServer web(80);
+static NimBLECharacteristic* namesChr = nullptr;
+static volatile int pending = -1;  // mode reçu du M5Dial, émis dans loop() (pas dans la tâche Bluetooth)
+static bool apOn = false;
+static uint32_t lastReq = 0;  // dernier instant avec un téléphone connecté au Wi-Fi
+static bool radioOk = false;
+
+static String path(int i) { return "/" + String(i) + ".sub"; }
+static String slotName(int i) { return prefs.getString(("n" + String(i)).c_str(), "Mode " + String(i + 1)); }
+
+static void publishNames() {
+  String s;
+  for (int i = 0; i < SLOTS; i++) s += (i ? "\n" : "") + (LittleFS.exists(path(i)) ? slotName(i) : String());
+  if (namesChr) { namesChr->setValue(s.c_str()); namesChr->notify(); }
+}
+
+// Lit et vérifie le fichier d'un emplacement. "" si bon.
+static std::string load(int i, Sub& s) {
+  File f = LittleFS.open(path(i));
+  if (!f) return "empty";
+  String txt = f.readString();
+  return subParse(txt.c_str(), s);
+}
+
+// Émet les durées sur GDO0. Longs silences (> 3 ms) : la tâche rend la main (Bluetooth, chien de garde) puis
+// reprend à l'heure ; le reste est attendu en boucle, sur l'horloge µs (pas de dérive cumulée).
+static bool transmit(int i) {
+  Sub s;
+  if (!radioOk || !load(i, s).empty()) return false;
+  digitalWrite(PIN_LED, HIGH);
+  ELECHOUSE_cc1101.setModulation(s.fsk ? 0 : 2);  // 0 = 2-FSK, 2 = ASK / OOK
+  if (s.fsk) ELECHOUSE_cc1101.setDeviation(s.devKhz);
+  ELECHOUSE_cc1101.setMHZ(s.freq / 1e6f);
+  ELECHOUSE_cc1101.SetTx();
+  uint32_t next = micros();
+  for (int32_t d : s.t) {
+    digitalWrite(PIN_GDO0, d > 0);
+    next += abs(d);
+    if (d < -3000) delay((-d - 2000) / 1000);
+    while ((int32_t)(micros() - next) < 0) {}
+  }
+  digitalWrite(PIN_GDO0, LOW);
+  ELECHOUSE_cc1101.setSidle();
+  digitalWrite(PIN_LED, apOn ? LOW : HIGH);
+  return true;
+}
+
+class ServerCB : public NimBLEServerCallbacks {
+  void onConnect(NimBLEServer* srv, NimBLEConnInfo& info) override {
+    std::string addr = info.getAddress().toString(), peer = prefs.getString("peer", "").c_str();
+    if (peer.empty()) prefs.putString("peer", addr.c_str());       // premier M5Dial : mémorisé
+    else if (peer != addr) srv->disconnect(info.getConnHandle());  // un autre appareil : refusé
+  }
+};
+
+class ModeCB : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) override {
+    std::string v = c->getValue();
+    if (v.size() == 1 && (uint8_t)v[0] < SLOTS) pending = (uint8_t)v[0];
+  }
+};
+
+static void startBle() {
+  NimBLEDevice::init(AP_SSID);
+  NimBLEServer* srv = NimBLEDevice::createServer();
+  srv->setCallbacks(new ServerCB());
+  NimBLEService* svc = srv->createService(SVC_UUID);
+  svc->createCharacteristic(MODE_UUID, NIMBLE_PROPERTY::WRITE)->setCallbacks(new ModeCB());
+  namesChr = svc->createCharacteristic(NAMES_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
+  svc->start();
+  publishNames();
+  NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
+  adv->addServiceUUID(SVC_UUID);
+  adv->setName(AP_SSID);
+  adv->start();
+}
+
+// ---------- Web UI ----------
+static int slotArg() {
+  int i = web.arg("i").toInt();
+  return web.hasArg("i") && i >= 0 && i < SLOTS ? i : -1;
+}
+
+static String jsonStr(const String& s) {
+  String o = "\"";
+  for (char c : s) {
+    if (c == '"' || c == '\\') o += '\\';
+    if ((uint8_t)c >= 0x20) o += c;
+  }
+  return o + "\"";
+}
+
+static void sendState() {
+  String o = "{\"radio\":" + String(radioOk ? "true" : "false") + ",\"peer\":" + jsonStr(prefs.getString("peer", "")) +
+             ",\"slots\":[";
+  for (int i = 0; i < SLOTS; i++) {
+    Sub s;
+    std::string err = load(i, s);
+    String info = err.empty() ? String(s.freq / 1e6, 2) + " MHz, " + (s.fsk ? "FSK" : "AM") + ", " + s.protocol.c_str() +
+                                ", " + String(s.t.size()) + " pulses"
+                              : String(err.c_str());
+    o += (i ? "," : "") + String("{\"name\":") + jsonStr(slotName(i)) + ",\"ok\":" + (err.empty() ? "true" : "false") +
+         ",\"info\":" + jsonStr(info) + "}";
+  }
+  web.send(200, "application/json", o + "]}");
+}
+
+static File upFile;
+static String upErr;
+
+static void onUpload() {  // reçu dans /tmp.sub, gardé seulement s'il se lit
+  HTTPUpload& u = web.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    upErr = slotArg() < 0 ? "slot" : "";
+    upFile = LittleFS.open("/tmp.sub", "w");
+    if (!upFile) upErr = "storage";
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (upFile && upFile.size() + u.currentSize > 200000) upErr = "file too big";
+    else if (upFile && upFile.write(u.buf, u.currentSize) != u.currentSize) upErr = "storage full";
+  } else if (u.status == UPLOAD_FILE_END || u.status == UPLOAD_FILE_ABORTED) {
+    if (upFile) upFile.close();
+    if (u.status == UPLOAD_FILE_ABORTED) upErr = "aborted";
+  }
+}
+
+static void uploadDone() {
+  int i = slotArg();
+  if (upErr.isEmpty()) {
+    File f = LittleFS.open("/tmp.sub");
+    String txt = f ? f.readString() : String();
+    if (f) f.close();
+    Sub s;
+    upErr = subParse(txt.c_str(), s).c_str();
+  }
+  if (!upErr.isEmpty()) {
+    LittleFS.remove("/tmp.sub");
+    web.send(400, "application/json", "{\"error\":" + jsonStr(upErr) + "}");
+    return;
+  }
+  LittleFS.remove(path(i));
+  LittleFS.rename("/tmp.sub", path(i));
+  publishNames();
+  web.send(200, "application/json", "{}");
+}
+
+static void startAp() {
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(AP_SSID, AP_PASS);
+  web.on("/", HTTP_GET, [] { web.send_P(200, "text/html", PAGE_HTML); });
+  web.on("/state", HTTP_GET, sendState);
+  web.on("/upload", HTTP_POST, uploadDone, onUpload);
+  web.on("/name", HTTP_POST, [] {
+    int i = slotArg();
+    String n = web.arg("n");
+    n.trim();
+    if (i < 0 || n.isEmpty() || n.length() > 20) return web.send(400, "application/json", "{\"error\":\"name: 1 to 20 characters\"}");
+    prefs.putString(("n" + String(i)).c_str(), n);
+    publishNames();
+    web.send(200, "application/json", "{}");
+  });
+  web.on("/test", HTTP_POST, [] {
+    int i = slotArg();
+    bool ok = i >= 0 && transmit(i);
+    web.send(ok ? 200 : 400, "application/json", ok ? "{}" : "{\"error\":\"nothing sent (empty slot or no CC1101)\"}");
+  });
+  web.on("/clear", HTTP_POST, [] {
+    int i = slotArg();
+    if (i >= 0) LittleFS.remove(path(i));
+    publishNames();
+    web.send(200, "application/json", "{}");
+  });
+  web.on("/forget", HTTP_POST, [] { prefs.remove("peer"); web.send(200, "application/json", "{}"); });
+  web.begin();
+  apOn = true;
+  lastReq = millis();
+  digitalWrite(PIN_LED, LOW);
+}
+
+static void stopAp() {
+  web.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_OFF);
+  apOn = false;
+  digitalWrite(PIN_LED, HIGH);
+}
+
+void setup() {
+  Serial.begin(115200);
+  subSelfTest();
+  pinMode(PIN_LED, OUTPUT);
+  digitalWrite(PIN_LED, HIGH);
+  pinMode(PIN_BOOT, INPUT_PULLUP);
+  prefs.begin("phares", false);
+  LittleFS.begin(true);  // formaté au premier démarrage
+  ELECHOUSE_cc1101.setSpiPin(PIN_SCK, PIN_MISO, PIN_MOSI, PIN_CSN);
+  ELECHOUSE_cc1101.Init();
+  radioOk = ELECHOUSE_cc1101.getCC1101();
+  if (radioOk) {
+    ELECHOUSE_cc1101.setCCMode(0);  // asynchrone : l'émetteur suit la broche GDO0
+    ELECHOUSE_cc1101.setPA(10);     // dBm
+    ELECHOUSE_cc1101.setSidle();
+  }
+  pinMode(PIN_GDO0, OUTPUT);
+  digitalWrite(PIN_GDO0, LOW);
+  Serial.printf("CC1101 %s\n", radioOk ? "OK" : "NOT FOUND (check the wiring)");
+  startBle();
+}
+
+void loop() {
+  static bool wasDown = false;
+  static uint32_t pressAt = 0;
+  bool down = digitalRead(PIN_BOOT) == LOW;
+  if (down && !wasDown && millis() - pressAt > 400) {  // 400 ms : les rebonds du bouton ne comptent pas
+    pressAt = millis();
+    apOn ? stopAp() : startAp();
+  }
+  wasDown = down;
+  if (apOn) {
+    web.handleClient();
+    if (WiFi.softAPgetStationNum()) lastReq = millis();  // coupé 10 min après le départ du téléphone
+    if (millis() - lastReq > AP_IDLE_MS) stopAp();
+  }
+  int m = pending;
+  if (m >= 0) {
+    pending = -1;
+    transmit(m);
+  }
+  delay(apOn ? 2 : 20);
+}
