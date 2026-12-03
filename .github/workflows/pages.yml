@@ -33,9 +33,16 @@ jobs:
             sed -i "s/\.bin\"/.bin?v=$V\"/g" "$M"
             grep -q "\.bin?v=$V\"" "$M"
           done
-      - run: pio run && pio run -d headlights  # les 4 firmwares du M5Dial (iPhone, android, windows, headlights) + le relais C3
+      - run: pio run  # les 4 firmwares du M5Dial (iPhone, android, windows, headlights)
         env:
           PLATFORMIO_BUILD_FLAGS: -DFW_VERSION='"${{ env.VERSION }}"'
+      # Relais phares : sa propre version (nombre de commits de headlights/), pour que le M5Dial ne le réinstalle que
+      # quand son code change (avec la version du dépôt, chaque commit le faisait réinstaller)
+      - name: Headlights relay (ESP32-C3)
+        run: |
+          RV="r$(git rev-list --count HEAD -- headlights)"
+          echo "RELAY_VERSION=$RV" >> "$GITHUB_ENV"
+          PLATFORMIO_BUILD_FLAGS="-DFW_VERSION='\"$RV\"'" pio run -d headlights
       # Deux morceaux, PAS une seule image depuis 0x0 : elle remplissait de 0xFF le trou 0x9000-0xe000, c.-à-d. la NVS
       # (réglages, appareils appairés), effacée à chaque mise à jour. Démarrage (commun aux 3) à 0x0, puis par
       # firmware otadata + application à 0xe000 ; la NVS entre les deux n'est jamais écrite.
@@ -65,6 +72,7 @@ jobs:
           echo "$VERSION" > docs/ota/version.txt
           for E in m5dial android windows headlights; do cp .pio/build/$E/firmware.bin docs/ota/$E.bin; done
           cp headlights/.pio/build/c3/firmware.bin docs/ota/relay.bin  # relais phares, envoyé par le M5Dial en Bluetooth
+          echo "$RELAY_VERSION" > docs/ota/relay.txt                     # sa version, lue avant de le télécharger
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
