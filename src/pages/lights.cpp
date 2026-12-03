@@ -37,10 +37,14 @@ static bool draw(float) {
   uiText(cap, c + off, 136, F_CAPTION, UI_INK3);
   uiAlpha = keep;
   bool conn = lightsConnected(), justSent = sent == sel && now - sentAt < 1500;
-  const char* chip = !conn ? (lightsBusy() ? "Connecting..." : "Disconnected")
+  float up = lightsUpdateProgress();
+  std::string st = lightsUpdateStatus();
+  std::string chip = up >= 0 ? "Updating relay " + std::to_string((int)(up * 100)) + "%"
+                     : !st.empty() ? st
+                     : !conn ? (lightsBusy() ? "Connecting..." : "Disconnected")
                      : justSent ? "Sent" : sel == sent ? "Active" : empty ? "No file on the relay" : "Press to send";
-  uiChip(190, chip, conn ? UI_POSITIVE : UI_NEGATIVE);
-  return justSent;  // "Sent" redevient "Active" à l'heure
+  uiChip(190, chip.c_str(), up >= 0 || conn ? UI_POSITIVE : UI_NEGATIVE);
+  return justSent || up >= 0 || !st.empty();  // "Sent" redevient "Active" à l'heure ; progression suivie
 }
 
 static void select(int dir) {

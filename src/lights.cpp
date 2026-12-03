@@ -3,6 +3,8 @@
 #ifdef TARGET_HEADLIGHTS
 #include <Arduino.h>
 #include <NimBLEDevice.h>
+#include <Preferences.h>
+#include <algorithm>
 #include <mutex>
 #include "lights.h"
 #include "app.h"
@@ -53,6 +55,85 @@ bool lightsSend(int mode) {
   return modeChr->writeValue(&m, 1, true);  // avec réponse : le relais a bien reçu
 }
 
+// ---------- mise à jour du relais ----------
+static const char* VER_UUID = "6a3e0004-1f5b-4c4e-9a63-0e1c5d2b7f10";  // lecture : version du relais
+static const char* OTA_UUID = "6a3e0005-1f5b-4c4e-9a63-0e1c5d2b7f10";  // 'B' + taille, 'D' + données, 'E' ; lecture : résultat
+static volatile float progress = -1;
+static std::string status;  // sous mtx
+static uint32_t statusAt = 0;
+static bool tried = false;  // un essai par démarrage : un échec ne boucle pas
+
+const esp_partition_t* lightsImagePart() {
+  return esp_partition_find_first(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "bootanim");
+}
+
+std::string lightsImageVersion() {
+  Preferences p;
+  p.begin("relayimg", true);
+  std::string v = p.getUInt("size", 0) ? p.getString("ver", "").c_str() : "";
+  p.end();
+  return v;
+}
+
+void lightsImageSave(uint32_t size, const std::string& ver) {
+  Preferences p;
+  p.begin("relayimg", false);
+  p.putUInt("size", size);
+  p.putString("ver", ver.c_str());
+  p.end();
+}
+
+float lightsUpdateProgress() { return progress; }
+
+std::string lightsUpdateStatus() {
+  std::lock_guard<std::mutex> lock(mtx);
+  return millis() - statusAt < 6000 ? status : "";
+}
+
+static void setStatus(const std::string& s) {
+  std::lock_guard<std::mutex> lock(mtx);
+  status = s;
+  statusAt = millis();
+  dirty = true;
+}
+
+// Envoie l'image gardée si le relais a une autre version. "" = rien à faire ou réussi, sinon l'erreur.
+static std::string sendImage(NimBLERemoteService* s) {
+  std::string ver = lightsImageVersion();
+  if (ver.empty() || tried) return "";
+  NimBLERemoteCharacteristic* vc = s->getCharacteristic(VER_UUID);
+  NimBLERemoteCharacteristic* oc = s->getCharacteristic(OTA_UUID);
+  if (vc && oc && vc->readValue() == ver) return "";  // déjà à jour
+  tried = true;
+  if (!vc || !oc) return "update it once over USB";  // relais d'avant la mise à jour en Bluetooth
+  Preferences p;
+  p.begin("relayimg", true);
+  uint32_t size = p.getUInt("size", 0);
+  p.end();
+  const esp_partition_t* part = lightsImagePart();
+  uint8_t b[5] = {'B', (uint8_t)size, (uint8_t)(size >> 8), (uint8_t)(size >> 16), (uint8_t)(size >> 24)};
+  if (!oc->writeValue(b, 5, true)) return "link lost";
+  std::string r = oc->readValue();
+  if (!r.empty()) return r;
+  static uint8_t buf[256];
+  int chunk = std::min<int>(client->getMTU() - 4, sizeof(buf) - 1);  // 3 octets d'en-tête ATT + 'D'
+  progress = 0;
+  for (uint32_t off = 0; off < size;) {
+    int n = std::min<uint32_t>(chunk, size - off);
+    buf[0] = 'D';
+    if (esp_partition_read(part, off, buf + 1, n) != ESP_OK) return "flash read";
+    // Sans réponse (rapide) ; refusée quand la file d'envoi est pleine : rien n'est parti, on réessaie
+    for (uint32_t t0 = millis(); !oc->writeValue(buf, n + 1, false); delay(5))
+      if (!client->isConnected() || millis() - t0 > 5000) return "link lost";
+    off += n;
+    progress = off / (float)size;
+  }
+  uint8_t e = 'E';
+  if (!oc->writeValue(&e, 1, true)) return "link lost";  // avec réponse : toutes les données sont arrivées avant
+  r = oc->readValue();
+  return r == "ok" ? "" : r.empty() ? "not verified" : r;
+}
+
 static void connectTask(void*) {
   if (!client) {
     client = NimBLEDevice::createClient();
@@ -61,6 +142,11 @@ static void connectTask(void*) {
   NimBLERemoteCharacteristic* mc = nullptr;
   if (client->connect(addr)) {
     NimBLERemoteService* s = client->getService(SVC_UUID);
+    if (s && !tried && !lightsImageVersion().empty()) {
+      std::string err = sendImage(s);
+      progress = -1;
+      if (tried) setStatus(err.empty() ? "Relay updated" : "Relay: " + err);
+    }
     NimBLERemoteCharacteristic* nc = s ? s->getCharacteristic(NAMES_UUID) : nullptr;
     mc = s ? s->getCharacteristic(MODE_UUID) : nullptr;
     if (nc) {

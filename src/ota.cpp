@@ -17,6 +17,7 @@
 #include "app.h"
 #include "ble_phone.h"
 #include "govee.h"
+#include "lights.h"
 #include "config.h"
 #include "display.h"
 #include "encoder.h"
@@ -359,40 +360,25 @@ std::string otaLatest(std::string& ver) {
   return "Version: " + err;
 }
 
-void otaRun() {
-  wifiSession("Update");
-  std::string ver, err = otaLatest(ver);
-  if (!err.empty()) finish("Error", err, ramFree(), 6000);
-  if (ver == FW_VERSION) finish("Up to date", "v" + ver);
-  otaInstall(ver);
-}
-
-void otaInstall(const std::string& version, void (*hook)()) {
-  idleHook = hook;
-  std::string ver = "v" + version;
+// Télécharge OTA_BASE + file et le passe à put(données, n, position). Renvoie la taille reçue ; en cas d'échec,
+// fail() annule l'écriture en cours puis finish() redémarre.
+static int fetch(const char* file, const std::string& ver, size_t max, bool (*put)(const uint8_t*, int, int),
+                 void (*fail)()) {
   WiFiClientSecure client;
   client.setCACert(OTA_ROOTS);
   HTTPClient http;
   http.setTimeout(READ_TIMEOUT_MS);
   http.setReuse(false);
-  // Emplacement et tampon d'écriture (4 Ko) réservés AVANT la connexion TLS du téléchargement : pendant qu'elle est
-  // ouverte (~45 Ko), sans PSRAM, ces 4 Ko pouvaient manquer ("No room for the firmware"). Taille exacte inconnue
-  // ici : l'emplacement entier, ramené à ce qui a été reçu par Update.end(true).
-  const esp_partition_t* slot = esp_ota_get_next_update_partition(nullptr);
-  if (!slot) finish("Error", "No update slot", "Install once over USB (web flasher)", 5000);
-  if (!Update.begin(UPDATE_SIZE_UNKNOWN))
-    finish("Error", std::string("Update: ") + Update.errorString(),
-           std::to_string(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024) + " KB free", 5000);
   show("Downloading", ver, 0);
-  if (!http.begin(client, OTA_BASE OTA_FILE)) { Update.abort(); finish("Error", "Bad address"); }
+  if (!http.begin(client, (std::string(OTA_BASE) + file).c_str())) { fail(); finish("Error", "Bad address"); }
   int code = http.GET();
   if (code != HTTP_CODE_OK) {
-    Update.abort();
+    fail();
     std::string why = httpFail(code, client);
     finish("Error", "Firmware: " + why.substr(0, why.find(", ")), why.substr(why.find(", ") + 2), 8000);
   }
   int len = http.getSize();  // -1 : le serveur n'a pas donné la taille, on lit jusqu'à la fin de la connexion
-  if (len > (int)slot->size) { Update.abort(); finish("Error", "Firmware too big", std::to_string(len / 1024) + " KB"); }
+  if (len > (int)max) { fail(); finish("Error", "Firmware too big", std::to_string(len / 1024) + " KB"); }
   WiFiClient* s = http.getStreamPtr();
   static uint8_t buf[4096];
   int got = 0;
@@ -402,13 +388,13 @@ void otaInstall(const std::string& version, void (*hook)()) {
     size_t avail = s->available();
     if (!avail) {
       if (len < 0 && !s->connected()) break;  // taille inconnue : fin du fichier = connexion fermée
-      if (millis() - last > READ_TIMEOUT_MS) { Update.abort(); finish("Error", "Download cut"); }
+      if (millis() - last > READ_TIMEOUT_MS) { fail(); finish("Error", "Download cut"); }
       delay(2);
       continue;
     }
     int n = s->readBytes(buf, min<size_t>(avail, sizeof(buf)));
-    if (n <= 0 || got + n > (int)slot->size || Update.write(buf, n) != (size_t)n) {
-      Update.abort();
+    if (n <= 0 || got + n > (int)max || !put(buf, n, got)) {
+      fail();
       finish("Error", "Flash write");
     }
     got += n;
@@ -419,7 +405,65 @@ void otaInstall(const std::string& version, void (*hook)()) {
     }
   }
   http.end();
+  return got;
+}
+
+void otaInstall(const std::string& version, void (*hook)()) {
+  idleHook = hook;
+  std::string ver = "v" + version;
+  // Emplacement et tampon d'écriture (4 Ko) réservés AVANT la connexion TLS du téléchargement : pendant qu'elle est
+  // ouverte (~45 Ko), sans PSRAM, ces 4 Ko pouvaient manquer ("No room for the firmware"). Taille exacte inconnue
+  // ici : l'emplacement entier, ramené à ce qui a été reçu par Update.end(true).
+  const esp_partition_t* slot = esp_ota_get_next_update_partition(nullptr);
+  if (!slot) finish("Error", "No update slot", "Install once over USB (web flasher)", 5000);
+  if (!Update.begin(UPDATE_SIZE_UNKNOWN))
+    finish("Error", std::string("Update: ") + Update.errorString(),
+           std::to_string(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024) + " KB free", 5000);
+  int got = fetch(OTA_FILE, ver, slot->size,
+                  [](const uint8_t* b, int n, int) { return Update.write((uint8_t*)b, n) == (size_t)n; },
+                  [] { Update.abort(); });
   // Vérifie l'image (en-tête, empreinte SHA-256) avant de la rendre démarrable : une image abîmée n'est jamais lancée
   if (!got || !Update.end(true)) { Update.abort(); finish("Error", got ? Update.errorString() : "Empty download"); }
   finish("Updated", ver + ", restarting");
+}
+
+#ifdef TARGET_HEADLIGHTS
+// Firmware du relais phares (ota/relay.bin) gardé dans "bootanim", inutilisée : la page Phares l'envoie ensuite au
+// relais en Bluetooth (lights.cpp). Effacé par secteur de 4 Ko au fil de l'écriture.
+static const esp_partition_t* relayPart;
+static uint32_t relayErased;
+
+static bool relayPut(const uint8_t* b, int n, int off) {
+  uint32_t end = off + n;
+  if (end > relayErased) {
+    uint32_t to = (end + 4095) & ~4095u;
+    if (esp_partition_erase_range(relayPart, relayErased, to - relayErased) != ESP_OK) return false;
+    relayErased = to;
+  }
+  return esp_partition_write(relayPart, off, b, n) == ESP_OK;
+}
+
+// true si une nouvelle image du relais vient d'être téléchargée
+static bool relayDownload(const std::string& ver) {
+  relayPart = lightsImagePart();
+  if (!relayPart || lightsImageVersion() == ver) return false;
+  lightsImageSave(0, "");  // invalide tant qu'elle n'est pas complète
+  relayErased = 0;
+  int got = fetch("relay.bin", "Relay v" + ver, relayPart->size, relayPut, [] {});
+  if (got) lightsImageSave(got, ver);
+  return got > 0;
+}
+#endif
+
+void otaRun() {
+  wifiSession("Update");
+  std::string ver, err = otaLatest(ver);
+  if (!err.empty()) finish("Error", err, ramFree(), 6000);
+#ifdef TARGET_HEADLIGHTS
+  bool relay = relayDownload(ver);
+#else
+  bool relay = false;
+#endif
+  if (ver == FW_VERSION) finish("Up to date", "v" + ver, relay ? "Relay: open Headlights" : "");
+  otaInstall(ver);
 }

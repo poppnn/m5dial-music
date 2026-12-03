@@ -12,3 +12,12 @@ bool lightsConnected();
 bool lightsBusy();                    // connexion en cours
 std::string lightsName(int mode);     // nom donné dans la Web UI du relais ; "" = aucun fichier pour ce mode
 bool lightsSend(int mode);            // false si non connecté ou mode vide
+
+// Mise à jour du relais : Réglages > Update télécharge ota/relay.bin dans la partition "bootanim" ; à la connexion
+// suivante, si la version du relais diffère, l'image lui est envoyée en Bluetooth.
+#include <esp_partition.h>
+const esp_partition_t* lightsImagePart();
+std::string lightsImageVersion();     // version de l'image gardée, "" si aucune
+void lightsImageSave(uint32_t size, const std::string& ver);
+float lightsUpdateProgress();         // 0..1 pendant l'envoi, -1 sinon
+std::string lightsUpdateStatus();     // résultat du dernier envoi, "" si aucun récent (affiché 6 s)
