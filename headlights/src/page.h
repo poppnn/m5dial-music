@@ -25,12 +25,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offs
 <p id="msg" role="status" aria-live="polite"></p>
 <div id="slots"></div>
 <section><h2>M5Dial</h2><p class="muted" id="peer"></p><div class="row"><button class="ghost" id="forget">Forget the M5Dial</button></div></section>
+<section><h2>Firmware</h2><p class="muted" id="ver"></p><label class="muted" for="fw">Update: relay-firmware.bin, from the web flasher page</label>
+<div class="row"><input type="file" id="fw" accept=".bin"></div></section>
 <p class="muted">Press BOOT again to turn this Wi-Fi off (or it turns off 10 min after your phone leaves).</p>
 </main><script>
 const $=id=>document.getElementById(id),msg=t=>$("msg").textContent=t;
 const post=(u,body)=>fetch(u,{method:"POST",body}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.error||r.status);return j}));
 function load(){fetch("/state").then(r=>r.json()).then(s=>{
  if(!s.radio)msg("CC1101 not found: check the wiring, then restart the board.");
+ $("ver").textContent="Version "+s.ver;
  $("peer").textContent=s.peer?"Paired with "+s.peer+". Only this M5Dial can send modes.":"Not paired yet: the first M5Dial that connects is kept.";
  $("slots").innerHTML="";
  s.slots.forEach((x,i)=>{const e=document.createElement("section");
@@ -47,6 +50,8 @@ function load(){fetch("/state").then(r=>r.json()).then(s=>{
    post(q).then(()=>{msg(a=="test"?"Mode "+(i+1)+" sent.":"Done.");if(a!="test")load()}).catch(err=>msg(err.message))});
   $("slots").append(e)});
 }).catch(()=>msg("Board not reachable."))}
+$("fw").onchange=ev=>{const f=ev.target.files[0];if(!f)return;const d=new FormData();d.append("f",f);
+ msg("Installing, keep this page open...");post("/update",d).then(()=>msg("Installed: the relay restarts. Press BOOT to open this page again.")).catch(err=>msg("Refused: "+err.message))};
 $("forget").onclick=()=>post("/forget").then(()=>{msg("Forgotten: the next M5Dial that connects is kept.");load()});
 load();
 </script></main></body></html>)HTML";

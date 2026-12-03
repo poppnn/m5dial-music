@@ -64,6 +64,7 @@ jobs:
           mkdir -p docs/ota
           echo "$VERSION" > docs/ota/version.txt
           for E in m5dial android windows headlights; do cp .pio/build/$E/firmware.bin docs/ota/$E.bin; done
+          cp headlights/.pio/build/c3/firmware.bin docs/ota/relay.bin  # relais phares, envoyé par le M5Dial en Bluetooth
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

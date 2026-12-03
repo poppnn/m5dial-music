@@ -9,6 +9,7 @@
 #include <LittleFS.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
+#include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include "sub.h"
@@ -31,7 +32,15 @@
 // Mêmes UUID dans le firmware du M5Dial (src/lights.cpp)
 #define SVC_UUID   "6a3e0001-1f5b-4c4e-9a63-0e1c5d2b7f10"
 #define MODE_UUID  "6a3e0002-1f5b-4c4e-9a63-0e1c5d2b7f10"  // écriture : 1 octet, mode 0..3
+#define VER_UUID   "6a3e0004-1f5b-4c4e-9a63-0e1c5d2b7f10"  // lecture : version du firmware
+// Mise à jour par le M5Dial : 'B' + taille (4 octets, petit-boutiste), puis 'D' + données (écritures sans réponse,
+// dans l'ordre), puis 'E'. Lecture : "" en cours, "ok" (le relais redémarre), sinon l'erreur.
+#define OTA_UUID   "6a3e0005-1f5b-4c4e-9a63-0e1c5d2b7f10"
 #define NAMES_UUID "6a3e0003-1f5b-4c4e-9a63-0e1c5d2b7f10"  // lecture / notification : "nom\nnom\nnom\nnom" ("" = vide)
+
+#ifndef FW_VERSION
+#define FW_VERSION "dev"  // le CI injecte la même version que celle du M5Dial
+#endif
 
 static Preferences prefs;
 static WebServer web(80);
@@ -41,6 +50,7 @@ static volatile int pending = -1;  // mode reçu du M5Dial, émis dans loop() (p
 static bool apOn = false;
 static uint32_t lastReq = 0;  // dernier instant avec un téléphone connecté au Wi-Fi
 static bool radioOk = false;
+static volatile uint32_t rebootAt = 0;  // mise à jour installée : redémarrage dans loop()
 
 static String path(int i) { return "/" + String(i) + ".sub"; }
 static String slotName(int i) { return prefs.getString(("n" + String(i)).c_str(), "Mode " + String(i + 1)); }
@@ -88,6 +98,30 @@ class ServerCB : public NimBLEServerCallbacks {
     if (peer.empty()) prefs.putString("peer", addr.c_str());       // premier M5Dial : mémorisé
     else if (peer != addr) srv->disconnect(info.getConnHandle());  // un autre appareil : refusé
   }
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
+    if (Update.isRunning()) Update.abort();  // envoi coupé : l'ancien firmware reste
+  }
+};
+
+class OtaCB : public NimBLECharacteristicCallbacks {
+  std::string err;
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) override {
+    std::string v = c->getValue();
+    if (v.empty()) return;
+    const uint8_t* d = (const uint8_t*)v.data();
+    if (v[0] == 'B' && v.size() == 5) {
+      if (Update.isRunning()) Update.abort();
+      uint32_t size = d[1] | d[2] << 8 | d[3] << 16 | (uint32_t)d[4] << 24;
+      err = Update.begin(size) ? "" : Update.errorString();
+    } else if (v[0] == 'D') {
+      if (err.empty() && Update.write((uint8_t*)d + 1, v.size() - 1) != v.size() - 1) err = Update.errorString();
+    } else if (v[0] == 'E') {
+      if (err.empty() && !Update.end()) err = Update.errorString();  // image vérifiée (taille annoncée, SHA-256)
+      if (err.empty()) rebootAt = millis() + 1000;                    // le M5Dial lit "ok" avant
+    }
+    c->setValue(rebootAt ? "ok" : err.c_str());
+    if (!err.empty() && Update.isRunning()) Update.abort();
+  }
 };
 
 class ModeCB : public NimBLECharacteristicCallbacks {
@@ -104,6 +138,9 @@ static void startBle() {
   NimBLEService* svc = srv->createService(SVC_UUID);
   svc->createCharacteristic(MODE_UUID, NIMBLE_PROPERTY::WRITE)->setCallbacks(new ModeCB());
   namesChr = svc->createCharacteristic(NAMES_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
+  svc->createCharacteristic(VER_UUID, NIMBLE_PROPERTY::READ)->setValue(FW_VERSION);
+  svc->createCharacteristic(OTA_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR)
+      ->setCallbacks(new OtaCB());
   svc->start();
   publishNames();
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
@@ -128,7 +165,7 @@ static String jsonStr(const String& s) {
 }
 
 static void sendState() {
-  String o = "{\"radio\":" + String(radioOk ? "true" : "false") + ",\"peer\":" + jsonStr(prefs.getString("peer", "")) +
+  String o = "{\"ver\":\"" FW_VERSION "\",\"radio\":" + String(radioOk ? "true" : "false") + ",\"peer\":" + jsonStr(prefs.getString("peer", "")) +
              ",\"slots\":[";
   for (int i = 0; i < SLOTS; i++) {
     Sub s;
@@ -186,6 +223,21 @@ static void uploadDone() {
   web.send(200, "application/json", "{}");
 }
 
+// Mise à jour depuis la Web UI : relay-firmware.bin du web flasher, écrit dans l'autre emplacement
+static void onFwUpload() {
+  HTTPUpload& u = web.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    upErr = Update.begin(UPDATE_SIZE_UNKNOWN) ? "" : Update.errorString();
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (upErr.isEmpty() && Update.write(u.buf, u.currentSize) != u.currentSize) upErr = Update.errorString();
+  } else if (u.status == UPLOAD_FILE_END) {
+    if (upErr.isEmpty() && !Update.end(true)) upErr = Update.errorString();
+  } else if (u.status == UPLOAD_FILE_ABORTED) {
+    upErr = "aborted";
+  }
+  if (!upErr.isEmpty() && Update.isRunning()) Update.abort();
+}
+
 static void startAp() {
   WiFi.mode(WIFI_AP);
   WiFi.softAP(AP_SSID, AP_PASS);
@@ -212,6 +264,11 @@ static void startAp() {
     publishNames();
     web.send(200, "application/json", "{}");
   });
+  web.on("/update", HTTP_POST, [] {
+    if (!upErr.isEmpty()) return web.send(400, "application/json", "{\"error\":" + jsonStr(upErr) + "}");
+    web.send(200, "application/json", "{}");
+    rebootAt = millis() + 1000;  // la réponse part d'abord
+  }, onFwUpload);
   web.on("/forget", HTTP_POST, [] { prefs.remove("peer"); web.send(200, "application/json", "{}"); });
   // Portail captif : tout nom répond 192.168.4.1 et toute autre adresse renvoie à la page, que le téléphone ouvre seul
   web.onNotFound([] { web.sendHeader("Location", "http://192.168.4.1/"); web.send(302, "text/plain", ""); });
@@ -268,6 +325,7 @@ void loop() {
     if (WiFi.softAPgetStationNum()) lastReq = millis();  // coupé 10 min après le départ du téléphone
     if (millis() - lastReq > AP_IDLE_MS) stopAp();
   }
+  if (rebootAt && (int32_t)(millis() - rebootAt) > 0) ESP.restart();
   int m = pending;
   if (m >= 0) {
     pending = -1;
