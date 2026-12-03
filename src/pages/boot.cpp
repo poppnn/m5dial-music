@@ -9,15 +9,8 @@
 #include "../ui.h"
 
 extern const PageOps musicPage, ledPage, chronoPage, clockPage, systemPage, settingsPage, lightsPage;
-#ifdef TARGET_HEADLIGHTS
-#define LIGHTS_PAGE , &lightsPage
-#define LIGHTS_NAME , "Headlights"
-#else
-#define LIGHTS_PAGE
-#define LIGHTS_NAME
-#endif
-const PageOps* const PAGES[PAGE_COUNT] = {&musicPage, &ledPage, &chronoPage, &clockPage, &systemPage, &settingsPage LIGHTS_PAGE};
-const char* const PAGE_NAMES[PAGE_COUNT] = {"Music", "LED", "Stopwatch", "Clock", "System", "Settings" LIGHTS_NAME};
+const PageOps* const PAGES[PAGE_COUNT] = {&musicPage, &ledPage, &chronoPage, &clockPage, &systemPage, &settingsPage, &lightsPage};
+const char* const PAGE_NAMES[PAGE_COUNT] = {"Music", "LED", "Stopwatch", "Clock", "System", "Settings", "Headlights"};
 
 // Téléphone connecté : un anneau part vers le bord en s'effaçant, une pastille d'accent gonfle avec un rebond et la
 // coche s'y trace, puis fondu vers l'interface (power.cpp).

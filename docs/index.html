@@ -102,7 +102,6 @@
       <label><input type="radio" name="fw" value="manifest.json" checked><span>iPhone</span></label>
       <label><input type="radio" name="fw" value="manifest-android.json"><span>Android</span></label>
       <label><input type="radio" name="fw" value="manifest-windows.json"><span>Windows</span></label>
-      <label><input type="radio" name="fw" value="manifest-headlights.json"><span>iPhone + headlights</span></label>
     </fieldset>
     <p><span id="fw-version"></span></p>
     <esp-web-install-button id="fw-install" manifest="manifest.json">
@@ -156,7 +155,7 @@
 
   <section>
     <h2><span class="n">5</span>Headlights (optional)</h2>
-    <p>Drives LED headlight bulbs that come with a 4-mode remote: an <strong>ESP32-C3 SuperMini</strong> with a <strong>CC1101</strong> radio sits in the car and sends each mode like the remote, from codes recorded with a Flipper Zero. The M5Dial needs the <strong>iPhone + headlights</strong> firmware (section 1): it adds a Headlights page.</p>
+    <p>Drives LED headlight bulbs that come with a 4-mode remote: an <strong>ESP32-C3 SuperMini</strong> with a <strong>CC1101</strong> radio sits in the car and sends each mode like the remote, from codes recorded with a Flipper Zero. Every M5Dial firmware (section 1) has the Headlights page, right after Music.</p>
     <p><strong>Wiring</strong> (CC1101 → SuperMini): VCC → 3V3 (never 5 V), GND → GND, SCK → GPIO 4, MISO (GDO1) → GPIO 5, MOSI → GPIO 6, CSN → GPIO 7, GDO0 → GPIO 3. GDO2 stays free. Power the SuperMini from a 12 V → 5 V USB adapter.</p>
     <p>Plug the SuperMini in over USB-C, then:</p>
     <esp-web-install-button manifest="manifest-relay.json">

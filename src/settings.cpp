@@ -4,17 +4,19 @@
 #include "clock.h"
 
 Settings settings = {ENC_STEPS_PER_DETENT, DIM_AFTER_MS / 1000, SLEEP_AFTER_MS / 60000, 50, 15, 0, 21, 7,
-                     NOTIF_SENDER, 0, 1, {PAGE_MUSIC,
-#ifdef TARGET_HEADLIGHTS
-                                                      PAGE_LIGHTS,  // juste après la musique
-#endif
-                                                      PAGE_LED, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET}};
+                     NOTIF_SENDER, 0, 1, {PAGE_MUSIC, PAGE_LIGHTS, PAGE_LED, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET}};
 // Design system M5Dial Fluid : dégradé accent-a (haut de l'écran) -> accent-b (bas). Le texte d'accent utilise a.
 const uint32_t ACCENT_RGB[][2] = {{0xff7a45, 0xff2e7e}, {0x3ee0ff, 0x4a6dff}, {0xd4ff4a, 0x2fe39a},
                                   {0xffd84a, 0xff8f3d}, {0xffb3c2, 0xff4d6d}, {0xffffff, 0x9d9dab}};
 const char* const ACCENT_NAMES[] = {"Ember", "Ocean", "Lime", "Gold", "Rose", "Mono"};
 const int ACCENT_COUNT = sizeof(ACCENT_RGB) / sizeof(ACCENT_RGB[0]);
 static Preferences prefs;
+
+// Ordre enregistré par un firmware d'avant la page Phares (6 pages) : gardé, Phares inséré juste après la musique.
+static std::string pageOrderUpgrade(std::string s) {
+  size_t m = s.find('0' + PAGE_MUSIC);
+  return m == std::string::npos ? s : s.insert(m + 1, 1, (char)('0' + PAGE_LIGHTS));
+}
 
 void settingsLoad() {
   prefs.begin("m5dial", false);  // reste ouvert : écritures rares (validation d'un réglage, connexion)
@@ -32,10 +34,14 @@ void settingsLoad() {
   settings.accent = prefs.getUChar("accent", 0) % ACCENT_COUNT;
   settings.haptic = prefs.getUChar("haptic", settings.haptic) ? 1 : 0;
   uint8_t order[PAGE_COUNT];
+  size_t n = prefs.getBytesLength("pages");
   // Absent, ou d'un firmware qui avait d'autres pages (taille ou contenu différents) : ordre par défaut
-  if (prefs.getBytesLength("pages") == PAGE_COUNT && prefs.getBytes("pages", order, PAGE_COUNT) == PAGE_COUNT &&
-      pageOrderParse(pageOrderText(order), order))
-    memcpy(settings.pageOrder, order, PAGE_COUNT);
+  if ((n == PAGE_COUNT || n == PAGE_COUNT - 1) && prefs.getBytes("pages", order, n) == n) {
+    std::string s;
+    for (size_t i = 0; i < n; i++) s += (char)('0' + (order[i] < 10 ? order[i] : 9));
+    if (n == PAGE_COUNT - 1) s = pageOrderUpgrade(s);
+    if (pageOrderParse(s, order)) memcpy(settings.pageOrder, order, PAGE_COUNT);
+  }
 }
 
 bool pageOrderParse(const std::string& s, uint8_t* order) {
@@ -90,7 +96,8 @@ void settingsSelfTest() {
   assert(inNight(23, 21, 7) && inNight(3, 21, 7) && !inNight(12, 21, 7) && !inNight(7, 21, 7));
   assert(inNight(2, 1, 5) && !inNight(6, 1, 5));
   uint8_t o[PAGE_COUNT] = {};
-  std::string x = PAGE_COUNT > 6 ? "6" : "";  // firmware phares : 7 pages
+  std::string x = "6";  // page Phares
+  assert(pageOrderUpgrade("530124") == "5306124" && pageOrderUpgrade("123450") == "1234506");  // ancien ordre gardé
   assert(pageOrderParse("530124" + x, o) && o[0] == 5 && o[5] == 4 && pageOrderText(o) == "530124" + x);
   assert(!pageOrderParse("530125" + x, o) && !pageOrderParse("53012", o) && !pageOrderParse("53012a" + x, o));
   assert(!pageOrderParse("012347" + x, o) && o[0] == 5);  // refusé : rien de modifié

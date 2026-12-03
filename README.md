@@ -8,8 +8,6 @@ Bluetooth (BLE) media remote on the M5Stack M5Dial (ESP32-S3), for **iPhone, And
   notifications through [Gadgetbridge](https://gadgetbridge.org/) (free app), which takes the M5Dial for a Bangle.js watch.
 - **Windows**: **BLE HID** remote for the controls; title, artist, progress, time and notifications through a small
   Python app on the PC ([`tools/windows`](tools/windows/m5dial_pc.py)).
-- **iPhone + headlights**: the iPhone firmware plus a **Headlights** page that drives LED headlight bulbs with a
-  4-mode remote, through a small relay (ESP32-C3 + CC1101, see [Headlights](#headlights)).
 
 **One firmware per platform**, picked in the [web flasher](https://poppnn.github.io/m5dial-music/) (iPhone by
 default): each one only runs what its platform needs. When updating, leave **"Erase device"** unchecked in the
@@ -95,8 +93,8 @@ Close the Govee Home app: the bar only accepts one connection.
 
 For LED headlight bulbs sold with a 4-mode 433 MHz remote. A relay in the car, an **ESP32-C3 SuperMini** with a
 **CC1101** radio ([`headlights/`](headlights/src/main.cpp)), sends each mode exactly like the remote, from codes
-recorded with a **Flipper Zero** (`.sub` files: Read RAW, or a decoded Princeton key). The M5Dial (firmware
-**iPhone + headlights**) talks to the relay over Bluetooth, next to the phone and the Govee LEDs.
+recorded with a **Flipper Zero** (`.sub` files: Read RAW, or a decoded Princeton key). The M5Dial (Headlights page,
+in every firmware) talks to the relay over Bluetooth, next to the phone and the Govee LEDs.
 
 - **Wiring** (CC1101 → SuperMini): VCC → 3V3 (never 5 V), GND, SCK → GPIO 4, MISO (GDO1) → GPIO 5, MOSI → GPIO 6,
   CSN → GPIO 7, GDO0 → GPIO 3.
@@ -321,7 +319,7 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
 ## Build
 
 ```bash
-pio run -e m5dial -t upload    # iPhone ; -e android, -e windows or -e headlights for the other firmwares
+pio run -e m5dial -t upload    # iPhone ; -e android or -e windows for the other firmwares
 pio run -d headlights -t upload  # headlights relay (ESP32-C3)
 ```
 

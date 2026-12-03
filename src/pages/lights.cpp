@@ -1,7 +1,6 @@
-// Page Phares (firmware "iPhone + phares") : les 4 modes des ampoules en 4 arcs autour de l'anneau. La molette (ou un
+// Page Phares (tous les firmwares) : les 4 modes des ampoules en 4 arcs autour de l'anneau. La molette (ou un
 // glissement) choisit le mode, l'appui l'envoie au relais. Arc d'accent = dernier mode envoyé, arc blanc = mode choisi
 // pas encore envoyé. Noms des modes : ceux donnés dans la Web UI du relais.
-#ifdef TARGET_HEADLIGHTS
 #include "pages.h"
 #include "../anim.h"
 #include "../display.h"
@@ -63,4 +62,3 @@ static void click() {
 static void swipeX(int dir) { select(-dir); }  // glisser vers la gauche = mode suivant
 
 extern const PageOps lightsPage = {draw, wheel, click, swipeX, nullptr, nullptr};
-#endif

@@ -32,8 +32,6 @@
 #define OTA_FILE "android.bin"
 #elif defined(TARGET_WINDOWS)
 #define OTA_FILE "windows.bin"
-#elif defined(TARGET_HEADLIGHTS)
-#define OTA_FILE "headlights.bin"
 #else
 #define OTA_FILE "m5dial.bin"
 #endif
@@ -284,10 +282,8 @@ void wifiSession(const char* title) {
   show(title, "Stopping Bluetooth...");
   // Les tâches de fond (connexion à la barre LED, découverte du téléphone, commandes en file) finissent d'abord :
   // arrêté sous elles, le Bluetooth libéré les faisait planter. loop() ne tourne plus, rien de nouveau n'arrive.
-#ifdef TARGET_HEADLIGHTS
   // Relais : connexion (3 s) ou envoi de sa mise à jour (~1 min) ; coupé sous la tâche, le Bluetooth la faisait planter
   for (uint32_t t0 = millis(); lightsBusy() && millis() - t0 < 120000;) delay(20);
-#endif
   for (uint32_t t0 = millis(); (goveeBusy() || bleBusy()) && millis() - t0 < 6000;) delay(20);
   NimBLEDevice::deinit(true);
   displayLowMem();
@@ -417,7 +413,6 @@ static int fetch(const char* file, const std::string& ver, size_t max, bool (*pu
   return got;
 }
 
-#ifdef TARGET_HEADLIGHTS
 // Firmware du relais phares (ota/relay.bin) gardé dans "bootanim", inutilisée : la page Phares l'envoie ensuite au
 // relais en Bluetooth (lights.cpp). Effacé par secteur de 4 Ko au fil de l'écriture.
 static const esp_partition_t* relayPart;
@@ -445,13 +440,10 @@ static bool relayDownload() {
   if (got) lightsImageSave(got, ver);
   return got > 0;
 }
-#endif
 
 void otaInstall(const std::string& version, void (*hook)()) {
   idleHook = hook;
-#ifdef TARGET_HEADLIGHTS
   relayDownload();  // le firmware du relais aussi, que la mise à jour vienne des Réglages ou de la Web UI
-#endif
   std::string ver = "v" + version;
   // Emplacement et tampon d'écriture (4 Ko) réservés AVANT la connexion TLS du téléchargement : pendant qu'elle est
   // ouverte (~45 Ko), sans PSRAM, ces 4 Ko pouvaient manquer ("No room for the firmware"). Taille exacte inconnue
@@ -474,9 +466,7 @@ void otaRun() {
   std::string ver, err = otaLatest(ver);
   if (!err.empty()) finish("Error", err, ramFree(), 6000);
   if (ver == FW_VERSION) {
-#ifdef TARGET_HEADLIGHTS
     if (relayDownload()) finish("Up to date", "v" + ver, "Relay: open Headlights");
-#endif
     finish("Up to date", "v" + ver);
   }
   otaInstall(ver);

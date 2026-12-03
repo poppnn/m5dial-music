@@ -202,9 +202,7 @@ void loop() {
   if (ancsService()) { lastInput = millis(); dirty = true; }  // appel ou notification : écran rallumé
   clockService();  // heure reçue de l'iPhone : appliquée ici (I2C du RTC hors de la tâche BLE)
   goveeService(page == PAGE_LED);
-#ifdef TARGET_HEADLIGHTS
   lightsService(page == PAGE_LIGHTS);
-#endif
 
   // Encodeur (accumule les impulsions jusqu'à un cran complet)
   int detents = encoderDetents(settings.encSteps);
