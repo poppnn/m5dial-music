@@ -134,6 +134,24 @@ static std::string sendImage(NimBLERemoteService* s) {
   return r == "ok" ? "" : r.empty() ? "not verified" : r;
 }
 
+// Lien chiffré, puis la clé que le relais a donnée à ce M5Dial au premier contact (gardée en NVS). false : le relais
+// en a donné une à un autre M5Dial ("Forget the M5Dial" dans sa Web UI pour changer).
+static const char* KEY_UUID = "6a3e0006-1f5b-4c4e-9a63-0e1c5d2b7f10";
+
+static bool unlock(NimBLERemoteService* s) {
+  NimBLERemoteCharacteristic* kc = s->getCharacteristic(KEY_UUID);
+  if (!kc) return true;  // relais d'avant la clé
+  if (!client->secureConnection()) return false;
+  Preferences p;
+  p.begin("relay", false);
+  std::string k = p.getString("key", "").c_str();
+  if (!k.empty()) kc->writeValue((const uint8_t*)k.data(), k.size(), true);
+  std::string r = kc->readValue();  // "ok" : reconnu ; 32 caractères : nouvelle clé (relais neuf ou oublié)
+  if (r.size() == 32) p.putString("key", r.c_str());
+  p.end();
+  return r == "ok" || r.size() == 32;
+}
+
 static void connectTask(void*) {
   if (!client) {
     client = NimBLEDevice::createClient();
@@ -142,6 +160,10 @@ static void connectTask(void*) {
   NimBLERemoteCharacteristic* mc = nullptr;
   if (client->connect(addr)) {
     NimBLERemoteService* s = client->getService(SVC_UUID);
+    if (s && !unlock(s)) {
+      setStatus("Relay paired with another M5Dial");
+      s = nullptr;  // déconnecté plus bas
+    }
     if (s && !tried && !lightsImageVersion().empty()) {
       std::string err = sendImage(s);
       progress = -1;

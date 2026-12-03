@@ -2,7 +2,8 @@
 // écrit le mode choisi (0..3) ; le C3 émet le fichier .sub du Flipper Zero de ce mode, comme la télécommande d'origine.
 // Bouton BOOT : Wi-Fi "M5Dial Phares" (http://192.168.4.1) pour envoyer les 4 fichiers, les nommer et les essayer ;
 // encore un appui (ou 10 min après le départ du téléphone) : Wi-Fi coupé. LED bleue : allumée pendant le Wi-Fi, éteinte à l'émission.
-// Seul le premier M5Dial connecté est accepté ensuite (adresse mémorisée ; "Forget the M5Dial" dans la Web UI).
+// Seul le premier M5Dial est accepté ensuite : lien chiffré, puis clé secrète que le relais lui a donnée une fois
+// (une adresse Bluetooth se copie, la clé non). "Forget the M5Dial" dans la Web UI : le prochain M5Dial la reçoit.
 #include <Arduino.h>
 #include <DNSServer.h>
 #include <ELECHOUSE_CC1101_SRC_DRV.h>
@@ -37,6 +38,9 @@
 // dans l'ordre), puis 'E'. Lecture : "" en cours, "ok" (le relais redémarre), sinon l'erreur.
 #define OTA_UUID   "6a3e0005-1f5b-4c4e-9a63-0e1c5d2b7f10"
 #define NAMES_UUID "6a3e0003-1f5b-4c4e-9a63-0e1c5d2b7f10"  // lecture / notification : "nom\nnom\nnom\nnom" ("" = vide)
+// Clé (lien chiffré) : lecture = la clé si aucun M5Dial n'en a encore reçu (elle lui est donnée), "ok" si ce lien
+// est reconnu, "" sinon ; écriture = la clé, pour être reconnu. Mode et mise à jour : liens reconnus seulement.
+#define KEY_UUID   "6a3e0006-1f5b-4c4e-9a63-0e1c5d2b7f10"
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"  // le CI injecte la même version que celle du M5Dial
@@ -51,6 +55,10 @@ static bool apOn = false;
 static uint32_t lastReq = 0;  // dernier instant avec un téléphone connecté au Wi-Fi
 static bool radioOk = false;
 static volatile uint32_t rebootAt = 0;  // mise à jour installée : redémarrage dans loop()
+static String peer, key;                 // M5Dial accepté et sa clé (Preferences "peer", "key")
+static volatile uint16_t trusted = BLE_HS_CONN_HANDLE_NONE;  // lien qui a donné la bonne clé
+
+static bool isTrusted(NimBLEConnInfo& i) { return i.isEncrypted() && i.getConnHandle() == trusted; }
 
 static String path(int i) { return "/" + String(i) + ".sub"; }
 static String slotName(int i) { return prefs.getString(("n" + String(i)).c_str(), "Mode " + String(i + 1)); }
@@ -94,20 +102,41 @@ static bool transmit(int i) {
 
 class ServerCB : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer* srv, NimBLEConnInfo& info) override {
-    std::string addr = info.getAddress().toString(), peer = prefs.getString("peer", "").c_str();
-    if (peer.empty()) prefs.putString("peer", addr.c_str());       // premier M5Dial : mémorisé
-    else if (peer != addr) srv->disconnect(info.getConnHandle());  // un autre appareil : refusé
+    // Autre adresse que le M5Dial mémorisé : refusé tout de suite (la clé reste la vraie protection)
+    if (!peer.isEmpty() && peer != info.getAddress().toString().c_str()) srv->disconnect(info.getConnHandle());
   }
-  void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int) override {
+    if (info.getConnHandle() == trusted) trusted = BLE_HS_CONN_HANDLE_NONE;
     if (Update.isRunning()) Update.abort();  // envoi coupé : l'ancien firmware reste
+  }
+};
+
+class KeyCB : public NimBLECharacteristicCallbacks {
+  void onRead(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
+    if (!info.isEncrypted()) return c->setValue("");
+    if (key.isEmpty()) {  // premier M5Dial : il reçoit la clé, et son adresse est gardée
+      char k[33];
+      for (int i = 0; i < 4; i++) snprintf(k + i * 8, 9, "%08lx", (unsigned long)esp_random());
+      key = k;
+      peer = info.getAddress().toString().c_str();
+      prefs.putString("key", key);
+      prefs.putString("peer", peer);
+      trusted = info.getConnHandle();
+      return c->setValue(key.c_str());
+    }
+    c->setValue(isTrusted(info) ? "ok" : "");
+  }
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
+    if (info.isEncrypted() && !key.isEmpty() && c->getValue() == key.c_str()) trusted = info.getConnHandle();
+    c->setValue("");
   }
 };
 
 class OtaCB : public NimBLECharacteristicCallbacks {
   std::string err;
-  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) override {
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
     std::string v = c->getValue();
-    if (v.empty()) return;
+    if (v.empty() || !isTrusted(info)) return;
     const uint8_t* d = (const uint8_t*)v.data();
     if (v[0] == 'B' && v.size() == 5) {
       if (Update.isRunning()) Update.abort();
@@ -125,21 +154,26 @@ class OtaCB : public NimBLECharacteristicCallbacks {
 };
 
 class ModeCB : public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) override {
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
     std::string v = c->getValue();
-    if (v.size() == 1 && (uint8_t)v[0] < SLOTS) pending = (uint8_t)v[0];
+    if (isTrusted(info) && v.size() == 1 && (uint8_t)v[0] < SLOTS) pending = (uint8_t)v[0];
   }
 };
 
 static void startBle() {
   NimBLEDevice::init(AP_SSID);
+  NimBLEDevice::setSecurityAuth(false, false, true);  // chiffré (Secure Connections) à chaque connexion, rien d'enregistré
   NimBLEServer* srv = NimBLEDevice::createServer();
   srv->setCallbacks(new ServerCB());
   NimBLEService* svc = srv->createService(SVC_UUID);
-  svc->createCharacteristic(MODE_UUID, NIMBLE_PROPERTY::WRITE)->setCallbacks(new ModeCB());
+  svc->createCharacteristic(MODE_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC)->setCallbacks(new ModeCB());
+  svc->createCharacteristic(KEY_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::WRITE |
+                                          NIMBLE_PROPERTY::WRITE_ENC)
+      ->setCallbacks(new KeyCB());
   namesChr = svc->createCharacteristic(NAMES_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
   svc->createCharacteristic(VER_UUID, NIMBLE_PROPERTY::READ)->setValue(FW_VERSION);
-  svc->createCharacteristic(OTA_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR)
+  svc->createCharacteristic(OTA_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::WRITE |
+                                          NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE_ENC)
       ->setCallbacks(new OtaCB());
   svc->start();
   publishNames();
@@ -165,7 +199,7 @@ static String jsonStr(const String& s) {
 }
 
 static void sendState() {
-  String o = "{\"ver\":\"" FW_VERSION "\",\"radio\":" + String(radioOk ? "true" : "false") + ",\"peer\":" + jsonStr(prefs.getString("peer", "")) +
+  String o = "{\"ver\":\"" FW_VERSION "\",\"radio\":" + String(radioOk ? "true" : "false") + ",\"peer\":" + jsonStr(peer) +
              ",\"slots\":[";
   for (int i = 0; i < SLOTS; i++) {
     Sub s;
@@ -238,9 +272,8 @@ static void onFwUpload() {
   if (!upErr.isEmpty() && Update.isRunning()) Update.abort();
 }
 
-static void startAp() {
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(AP_SSID, AP_PASS);
+// Déclarées une fois : web.stop() ne les retire pas (redéclarées à chaque appui sur BOOT, elles s'accumulaient)
+static void webRoutes() {
   web.on("/", HTTP_GET, [] { web.send_P(200, "text/html", PAGE_HTML); });
   web.on("/state", HTTP_GET, sendState);
   web.on("/upload", HTTP_POST, uploadDone, onUpload);
@@ -269,9 +302,19 @@ static void startAp() {
     web.send(200, "application/json", "{}");
     rebootAt = millis() + 1000;  // la réponse part d'abord
   }, onFwUpload);
-  web.on("/forget", HTTP_POST, [] { prefs.remove("peer"); web.send(200, "application/json", "{}"); });
+  web.on("/forget", HTTP_POST, [] {
+    prefs.remove("peer");
+    prefs.remove("key");
+    peer = key = "";
+    web.send(200, "application/json", "{}");
+  });
   // Portail captif : tout nom répond 192.168.4.1 et toute autre adresse renvoie à la page, que le téléphone ouvre seul
   web.onNotFound([] { web.sendHeader("Location", "http://192.168.4.1/"); web.send(302, "text/plain", ""); });
+}
+
+static void startAp() {
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(AP_SSID, AP_PASS);
   dns.start(53, "*", WiFi.softAPIP());
   web.begin();
   apOn = true;
@@ -295,6 +338,9 @@ void setup() {
   digitalWrite(PIN_LED, HIGH);
   pinMode(PIN_BOOT, INPUT_PULLUP);
   prefs.begin("phares", false);
+  peer = prefs.getString("peer", "");
+  key = prefs.getString("key", "");
+  webRoutes();
   LittleFS.begin(true);  // formaté au premier démarrage
   ELECHOUSE_cc1101.setSpiPin(PIN_SCK, PIN_MISO, PIN_MOSI, PIN_CSN);
   ELECHOUSE_cc1101.Init();
