@@ -4,6 +4,7 @@
 // encore un appui (ou 10 min après le départ du téléphone) : Wi-Fi coupé. LED bleue : allumée pendant le Wi-Fi, éteinte à l'émission.
 // Seul le premier M5Dial connecté est accepté ensuite (adresse mémorisée ; "Forget the M5Dial" dans la Web UI).
 #include <Arduino.h>
+#include <DNSServer.h>
 #include <ELECHOUSE_CC1101_SRC_DRV.h>
 #include <LittleFS.h>
 #include <NimBLEDevice.h>
@@ -34,6 +35,7 @@
 
 static Preferences prefs;
 static WebServer web(80);
+static DNSServer dns;
 static NimBLECharacteristic* namesChr = nullptr;
 static volatile int pending = -1;  // mode reçu du M5Dial, émis dans loop() (pas dans la tâche Bluetooth)
 static bool apOn = false;
@@ -205,6 +207,9 @@ static void startAp() {
     web.send(200, "application/json", "{}");
   });
   web.on("/forget", HTTP_POST, [] { prefs.remove("peer"); web.send(200, "application/json", "{}"); });
+  // Portail captif : tout nom répond 192.168.4.1 et toute autre adresse renvoie à la page, que le téléphone ouvre seul
+  web.onNotFound([] { web.sendHeader("Location", "http://192.168.4.1/"); web.send(302, "text/plain", ""); });
+  dns.start(53, "*", WiFi.softAPIP());
   web.begin();
   apOn = true;
   lastReq = millis();
@@ -213,6 +218,7 @@ static void startAp() {
 
 static void stopAp() {
   web.stop();
+  dns.stop();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);
   apOn = false;
@@ -251,6 +257,7 @@ void loop() {
   }
   wasDown = down;
   if (apOn) {
+    dns.processNextRequest();
     web.handleClient();
     if (WiFi.softAPgetStationNum()) lastReq = millis();  // coupé 10 min après le départ du téléphone
     if (millis() - lastReq > AP_IDLE_MS) stopAp();
