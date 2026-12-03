@@ -5,6 +5,7 @@
 #include "govee.h"
 #include <NimBLEDevice.h>
 #include "app.h"
+#include "config.h"
 #include "lights.h"
 #include "settings.h"
 
@@ -22,6 +23,7 @@ static NimBLERemoteCharacteristic* goveeWr = nullptr;
 static NimBLEAddress goveeAddr;
 static volatile bool goveeFound = false;
 static volatile bool connecting = false;  // connexion en cours dans connectTask
+static volatile bool goveeKnown = false, goveeWanted = false;  // adresse déjà vue ; page LED ouverte (ou quittée à l'instant)
 uint32_t goveeRetry = 0;
 bool ledOn = true, ledCustom = false;
 int ledWheel = WHEEL_BRI;
@@ -43,6 +45,8 @@ class GoveeScanCB : public NimBLEScanCallbacks {
     if (lightsScanResult(d)) return;  // même scan pour le relais phares
     if (d->getName().find("H7090") == std::string::npos) return;  // nom annoncé : "ihoment_H7090_XXXX" / "Govee_H7090_XXXX"
     goveeAddr = d->getAddress();
+    goveeKnown = true;
+    if (!goveeWanted) return;  // hors de la page LED (scan de la page Phares) : adresse gardée, le scan continue
     goveeFound = true;
     NimBLEDevice::getScan()->stop();
   }
@@ -130,14 +134,24 @@ static void connectTask(void*) {
 void goveeChanged() { changedAt = millis() | 1; }
 void goveeColorChanged() { colorPending = true; goveeChanged(); }
 
-// Connexion / reconnexion. Ne scanne que sur la page LED, pour ne pas vider la batterie.
+// Connexion / reconnexion, seulement sur la page LED (et OFF_PAGE_MS après l'avoir quittée) : le M5Dial n'a que 3
+// connexions Bluetooth, le téléphone doit toujours garder la sienne. Pas de scan ailleurs : la batterie aussi.
 void goveeService(bool ledPage) {
   uint32_t now = millis();
   if (changedAt && now - changedAt > SAVE_AFTER_MS) {
     changedAt = 0;
     ledStateSave({(uint8_t)ledColor, (uint16_t)ledHue, ledCustom, (uint8_t)ledBri});
   }
+  static uint32_t pageAt = 0;
+  static bool wasWanted = false;
+  if (ledPage) pageAt = now | 1;
+  bool want = pageAt && now - pageAt < OFF_PAGE_MS;
+  goveeWanted = want;
+  if (want && !wasWanted) goveeFound = goveeKnown;  // arrivée sur la page : adresse connue = connexion directe
+  wasWanted = want;
   if (goveeWr && goveeClient && goveeClient->isConnected()) {
+    // Page quittée : la place est rendue, une fois envoyés les derniers réglages
+    if (!want && !colorPending && ledBri == ledBriSent) { goveeClient->disconnect(); return; }
     if (now - lastSend < GOVEE_MIN_GAP_MS) return;
     if (colorPending) {
       colorPending = false;
@@ -151,7 +165,8 @@ void goveeService(bool ledPage) {
     return;
   }
   if (connecting) return;
-  goveeWr = nullptr;
+  if (goveeWr) { goveeWr = nullptr; dirty = true; }
+  if (!want) { goveeFound = false; return; }
   if (goveeFound) {
     goveeFound = false;
     connecting = true;
