@@ -102,6 +102,7 @@
       <label><input type="radio" name="fw" value="manifest.json" checked><span>iPhone</span></label>
       <label><input type="radio" name="fw" value="manifest-android.json"><span>Android</span></label>
       <label><input type="radio" name="fw" value="manifest-windows.json"><span>Windows</span></label>
+      <label><input type="radio" name="fw" value="manifest-headlights.json"><span>iPhone + headlights</span></label>
     </fieldset>
     <p><span id="fw-version"></span></p>
     <esp-web-install-button id="fw-install" manifest="manifest.json">
@@ -154,7 +155,26 @@
   </section>
 
   <section>
-    <h2><span class="n">5</span>Steering wheel mount</h2>
+    <h2><span class="n">5</span>Headlights (optional)</h2>
+    <p>Drives LED headlight bulbs that come with a 4-mode remote: an <strong>ESP32-C3 SuperMini</strong> with a <strong>CC1101</strong> radio sits in the car and sends each mode like the remote, from codes recorded with a Flipper Zero. The M5Dial needs the <strong>iPhone + headlights</strong> firmware (section 1): it adds a Headlights page.</p>
+    <p><strong>Wiring</strong> (CC1101 → SuperMini): VCC → 3V3 (never 5 V), GND → GND, SCK → GPIO 4, MISO (GDO1) → GPIO 5, MOSI → GPIO 6, CSN → GPIO 7, GDO0 → GPIO 3. GDO2 stays free. Power the SuperMini from a 12 V → 5 V USB adapter.</p>
+    <p>Plug the SuperMini in over USB-C, then:</p>
+    <esp-web-install-button manifest="manifest-relay.json">
+      <button slot="activate">Install on the ESP32-C3</button>
+      <span slot="unsupported">Your browser does not support Web Serial: use Chrome or Edge on a computer.</span>
+      <span slot="not-allowed">This page must be opened over HTTPS.</span>
+    </esp-web-install-button>
+    <ul>
+      <li><strong>Codes</strong>: on the Flipper, Sub-GHz → Read RAW (or Read, if it decodes a Princeton key), press one remote button, save. Do it for each of the 4 modes.</li>
+      <li><strong>Send them</strong>: press the SuperMini's BOOT button (blue LED on), join the Wi-Fi <strong>M5Dial Phares</strong> (password <code>phares2026</code>), open <strong>http://192.168.4.1</strong>, pick a .sub file per mode, name it and tap <strong>Test</strong>. Press BOOT again when done (it also turns off 10 min after your phone leaves).</li>
+      <li><strong>On the M5Dial</strong>: Headlights page, turn the wheel to pick a mode, press to send it. Accent arc = mode last sent.</li>
+      <li>The relay only accepts the first M5Dial that connects to it. Another M5Dial: "Forget the M5Dial" in the relay's page.</li>
+    </ul>
+    <p class="muted">No port? Unplug the SuperMini, hold BOOT, plug it back in. Use the remote's own frequency (usually 433.92 MHz in Europe).</p>
+  </section>
+
+  <section>
+    <h2><span class="n">6</span>Steering wheel mount</h2>
     <p>Made for the <strong>OMP Corsica</strong> wheel, ref. <strong>OD0-1954</strong> (suede, black / blue spokes, Ø 350 mm, 95 mm dish): <a href="https://www.ompracing.com/p/corsica-steering-wheel-suede/">ompracing.com</a>. The M5Dial sits between the bottom and right spokes, one M5 screw in each spoke's Ø 16 hole nearest the hub.</p>
     <p><strong>Print</strong> (PETG or ASA, 4 perimeters, 30–40 % infill):</p>
     <ul>
@@ -180,17 +200,18 @@
   </section>
 
   <section>
-    <h2><span class="n">6</span>Wireless updates (optional)</h2>
+    <h2><span class="n">7</span>Wireless updates (optional)</h2>
     <p><strong>Web UI from the phone</strong>: on the M5Dial, Settings → Web UI, press twice, pick the hotspot, then open the address it shows in the phone's browser: every setting, page order, LEDs, hotspot, firmware update, export / import of the config file and paired devices, without a computer.</p>
     <p>The M5Dial can update itself through your phone's hotspot, no computer needed: on the M5Dial, <strong>Settings → Update</strong>, press twice, pick your hotspot in the list and type its password with the wheel (turn = character, press = add, hold = done). It is saved for next time.</p>
     <p>Then, when an update is out: turn the hotspot on (iPhone: <em>Maximize Compatibility</em> on, the M5Dial only sees 2.4 GHz), and on the M5Dial go to <strong>Settings → Update</strong>, press twice. It connects, compares versions, downloads, then restarts (Bluetooth comes back after the restart). Settings and pairing are kept.</p>
   </section>
 
   <section>
-    <h2><span class="n">7</span>Roadmap</h2>
+    <h2><span class="n">8</span>Roadmap</h2>
     <ul>
       <li><strong>Done</strong>: the mount, battery shell, lid, nut caps and dummy cap are printed and fitted on the wheel; v1.2.0 released with the new interface.</li>
       <li>Check the Android firmware with Gadgetbridge and the Windows firmware with the PC app.</li>
+      <li>Try the headlights relay in the car with the Flipper codes.</li>
       <li>Publish the print files on MakerWorld.</li>
       <li>Photos of the wheel, the pages and the mount.</li>
       <li>Later: battery level, ambient light sensor, ENV III sensor (temperature, humidity, pressure), IMU (motion sensor).</li>

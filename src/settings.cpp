@@ -4,7 +4,11 @@
 #include "clock.h"
 
 Settings settings = {ENC_STEPS_PER_DETENT, DIM_AFTER_MS / 1000, SLEEP_AFTER_MS / 60000, 50, 15, 0, 21, 7,
-                     NOTIF_SENDER, 0, 1, {PAGE_MUSIC, PAGE_LED, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET}};
+                     NOTIF_SENDER, 0, 1, {PAGE_MUSIC,
+#ifdef TARGET_HEADLIGHTS
+                                                      PAGE_LIGHTS,  // juste après la musique
+#endif
+                                                      PAGE_LED, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET}};
 // Design system M5Dial Fluid : dégradé accent-a (haut de l'écran) -> accent-b (bas). Le texte d'accent utilise a.
 const uint32_t ACCENT_RGB[][2] = {{0xff7a45, 0xff2e7e}, {0x3ee0ff, 0x4a6dff}, {0xd4ff4a, 0x2fe39a},
                                   {0xffd84a, 0xff8f3d}, {0xffb3c2, 0xff4d6d}, {0xffffff, 0x9d9dab}};
@@ -86,9 +90,10 @@ void settingsSelfTest() {
   assert(inNight(23, 21, 7) && inNight(3, 21, 7) && !inNight(12, 21, 7) && !inNight(7, 21, 7));
   assert(inNight(2, 1, 5) && !inNight(6, 1, 5));
   uint8_t o[PAGE_COUNT] = {};
-  assert(pageOrderParse("530124", o) && o[0] == 5 && o[5] == 4 && pageOrderText(o) == "530124");
-  assert(!pageOrderParse("530125", o) && !pageOrderParse("53012", o) && !pageOrderParse("53012a", o));
-  assert(!pageOrderParse("012346", o) && o[0] == 5);  // refusé : rien de modifié
+  std::string x = PAGE_COUNT > 6 ? "6" : "";  // firmware phares : 7 pages
+  assert(pageOrderParse("530124" + x, o) && o[0] == 5 && o[5] == 4 && pageOrderText(o) == "530124" + x);
+  assert(!pageOrderParse("530125" + x, o) && !pageOrderParse("53012", o) && !pageOrderParse("53012a" + x, o));
+  assert(!pageOrderParse("012347" + x, o) && o[0] == 5);  // refusé : rien de modifié
 }
 
 LedState ledStateLoad() {

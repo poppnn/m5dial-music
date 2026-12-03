@@ -31,6 +31,8 @@
 #define OTA_FILE "android.bin"
 #elif defined(TARGET_WINDOWS)
 #define OTA_FILE "windows.bin"
+#elif defined(TARGET_HEADLIGHTS)
+#define OTA_FILE "headlights.bin"
 #else
 #define OTA_FILE "m5dial.bin"
 #endif
