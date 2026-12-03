@@ -1,6 +1,5 @@
 // Client BLE du relais phares (headlights/src/main.cpp) : même schéma que govee.cpp (scan sur la page seulement,
 // connexion dans une tâche à part pour ne pas geler l'interface).
-#ifdef TARGET_HEADLIGHTS
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
@@ -197,4 +196,3 @@ void lightsService(bool lightsPage) {
     NimBLEDevice::getScan()->start(4000, false);
   }
 }
-#endif

@@ -7,9 +7,7 @@
 // Numéros gardés dans les réglages (ordre des pages) : ne pas les renuméroter, ajouter à la fin.
 enum Page : uint8_t {
   PAGE_MUSIC, PAGE_LED, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET,
-#ifdef TARGET_HEADLIGHTS
-  PAGE_LIGHTS,  // firmware "iPhone + phares" seulement
-#endif
+  PAGE_LIGHTS,  // relais phares (ajoutée après les autres : numéros gardés)
   PAGE_COUNT
 };
 extern const char* const PAGE_NAMES[PAGE_COUNT];  // noms affichés dans la Web UI

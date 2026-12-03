@@ -1,4 +1,4 @@
-// Phares (firmware "iPhone + phares", TARGET_HEADLIGHTS) : le M5Dial est client BLE du relais ESP32-C3 + CC1101
+// Phares (page Headlights, tous les firmwares) : le M5Dial est client BLE du relais ESP32-C3 + CC1101
 // (dossier headlights/), qui émet le mode choisi comme la télécommande d'origine des ampoules.
 #pragma once
 #include <string>

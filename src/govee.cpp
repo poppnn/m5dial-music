@@ -40,9 +40,7 @@ static uint32_t lastSend = 0, changedAt = 0;
 
 class GoveeScanCB : public NimBLEScanCallbacks {
   void onResult(const NimBLEAdvertisedDevice* d) override {
-#ifdef TARGET_HEADLIGHTS
     if (lightsScanResult(d)) return;  // même scan pour le relais phares
-#endif
     if (d->getName().find("H7090") == std::string::npos) return;  // nom annoncé : "ihoment_H7090_XXXX" / "Govee_H7090_XXXX"
     goveeAddr = d->getAddress();
     goveeFound = true;
