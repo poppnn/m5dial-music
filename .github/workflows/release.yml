@@ -18,7 +18,7 @@ jobs:
       - run: pip install platformio esptool==4.8.1
       - name: Version = tag sans le "v"
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-      - run: pio run
+      - run: pio run && pio run -d headlights  # 4 firmwares du M5Dial + le relais phares (ESP32-C3)
         env:
           PLATFORMIO_BUILD_FLAGS: -DFW_VERSION='"${{ env.VERSION }}"'
       # Mise à jour : boot_app0 (remet le démarrage sur app0, même après une mise à jour OTA qui démarre sur app1)
@@ -27,7 +27,7 @@ jobs:
       - name: Binaires (mise à jour à 0xe000 + image complète pour 0x0)
         run: |
           mkdir dist
-          for E in m5dial android windows; do
+          for E in m5dial android windows headlights; do
             B=.pio/build/$E
             N=m5dial-music-$([ $E = m5dial ] && echo iphone || echo $E)-$GITHUB_REF_NAME
             esptool.py --chip esp32s3 merge_bin -o "dist/$N-update-0xe000.bin" --target-offset 0xe000 --flash_mode keep \
@@ -39,6 +39,14 @@ jobs:
               0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
               0x10000 $B/firmware.bin
           done
+          # Relais phares : application seule (mise à jour depuis sa Web UI), et image complète pour 0x0
+          B=headlights/.pio/build/c3
+          cp $B/firmware.bin "dist/m5dial-headlights-relay-$GITHUB_REF_NAME-update.bin"
+          esptool.py --chip esp32c3 merge_bin -o "dist/m5dial-headlights-relay-$GITHUB_REF_NAME-full-0x0.bin" \
+            --flash_mode dio --flash_size 4MB \
+            0x0 $B/bootloader.bin 0x8000 $B/partitions.bin \
+            0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+            0x10000 $B/firmware.bin
       - name: Changelog (commits depuis le tag précédent)
         run: |
           PREV=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
@@ -49,9 +57,10 @@ jobs:
             echo
             echo "## Install"
             echo
-            echo "- Easiest: https://poppnn.github.io/m5dial-music/ (Chrome or Edge, M5Dial over USB-C), then pick iPhone, Android or Windows."
+            echo "- Easiest: https://poppnn.github.io/m5dial-music/ (Chrome or Edge, M5Dial over USB-C), then pick iPhone, Android, Windows or iPhone + headlights."
             echo "- One firmware per platform: iphone (AMS, ANCS), android (Gadgetbridge), windows (PC app in tools/windows)."
             echo "- \`*-full-0x0.bin\`: full image, flash at address 0x0 (esptool, Espressif web flasher). **Erases settings and paired devices.**"
+            echo "- \`m5dial-headlights-relay-*\`: the ESP32-C3 headlights relay. \`-update.bin\` goes in its Web UI (Firmware), \`-full-0x0.bin\` at 0x0 erases its .sub files."
             echo "- \`*-update-0xe000.bin\`: update of an already installed M5Dial, flash at 0xe000: keeps settings, and boots the new firmware even after an over-the-air update."
           } > CHANGELOG.md
           cat CHANGELOG.md

@@ -106,7 +106,7 @@ recorded with a **Flipper Zero** (`.sub` files: Read RAW, or a decoded Princeton
   leaves) turns the Wi-Fi off. Files are checked on upload (frequency in the CC1101 bands, RAW or Princeton).
 - **M5Dial**: Headlights page, turn = pick a mode, press = send. Accent arc = mode last sent (the bulbs do not report
   their state), white arc = picked, not sent yet.
-- The relay only accepts the first M5Dial that connects ("Forget the M5Dial" in its page to pair another one).
+- The relay only accepts the first M5Dial that connects: it gives it a secret key over an encrypted link. "Forget the M5Dial" in its page to pair another one, or the same M5Dial after an install with "Erase device".
 
 ## Stopwatch, Clock, System and Settings
 
