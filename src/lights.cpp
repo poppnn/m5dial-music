@@ -194,7 +194,7 @@ void lightsService(bool lightsPage) {
   uint32_t now = millis();
   static uint32_t pageAt = 0;
   static bool wasWanted = false;
-  if (lightsPage) pageAt = now | 1;
+  if (lightsPage) pageAt = stamp(now);
   bool want = pageAt && now - pageAt < OFF_PAGE_MS;
   wanted = want;
   if (want && !wasWanted) {  // arrivée sur la page : adresse connue = connexion directe, sinon scan tout de suite

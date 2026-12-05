@@ -19,12 +19,12 @@ static float fadeLevel = 1, dimLevel = 1;  // rétroéclairage = réglage jour/n
 void updateFade(uint32_t now) {
   bool wantBoot = linkMode == LINK_NONE && !bootSkipped;
   if (linkMode == LINK_NONE) linkedAt = 0;
-  else if (bootShown && !linkedAt) linkedAt = now | 1;
+  else if (bootShown && !linkedAt) linkedAt = stamp(now);
   // Connexion : l'animation de validation se joue en entier sur l'écran de démarrage, puis le fondu
   // Écran quitté à la main (sans téléphone) : fondu tout de suite
   bool animDone = wantBoot || !bootShown || (linkMode == LINK_NONE && bootSkipped) ||
                   (linkedAt && now - linkedAt >= LINK_ANIM_MS);
-  if (!fadeStart && wantBoot != bootShown && animDone) { fadeStart = now | 1; fadeTo = wantBoot; }
+  if (!fadeStart && wantBoot != bootShown && animDone) { fadeStart = stamp(now); fadeTo = wantBoot; }
   if (!fadeStart) return;
   uint32_t t = now - fadeStart;
   float level;
