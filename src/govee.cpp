@@ -131,7 +131,7 @@ static void connectTask(void*) {
   vTaskDelete(nullptr);
 }
 
-void goveeChanged() { changedAt = millis() | 1; }
+void goveeChanged() { changedAt = stamp(millis()); }
 void goveeColorChanged() { colorPending = true; goveeChanged(); }
 
 // Connexion / reconnexion, seulement sur la page LED (et OFF_PAGE_MS après l'avoir quittée) : le M5Dial n'a que 3
@@ -144,7 +144,7 @@ void goveeService(bool ledPage) {
   }
   static uint32_t pageAt = 0;
   static bool wasWanted = false;
-  if (ledPage) pageAt = now | 1;
+  if (ledPage) pageAt = stamp(now);
   bool want = pageAt && now - pageAt < OFF_PAGE_MS;
   goveeWanted = want;
   if (want && !wasWanted) goveeFound = goveeKnown;  // arrivée sur la page : adresse connue = connexion directe

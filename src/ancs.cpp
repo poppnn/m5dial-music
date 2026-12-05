@@ -6,6 +6,7 @@
 #include <mutex>
 #include <vector>
 #include "ancs.h"
+#include "app.h"
 #include "config.h"
 #include "gb.h"
 #include "settings.h"
@@ -152,7 +153,7 @@ static void showToast() {
   toast.app = cleanText(it != appNames.end() ? it->second : pendingApp.substr(pendingApp.rfind('.') + 1));
   toast.title = cleanText(pendingTitle);
   toast.message = cleanText(pendingMsg);
-  toast.since = millis() | 1;
+  toast.since = stamp(millis());
   toast.closing = 0;
 }
 
@@ -240,7 +241,7 @@ void notifPush(const std::string& app, const std::string& title, const std::stri
   toast.app = cleanText(app);
   toast.title = cleanText(title);
   toast.message = settings.notifMode == NOTIF_FULL ? cleanText(msg) : "";
-  toast.since = millis() | 1;
+  toast.since = stamp(millis());
   toast.closing = 0;
   pushed = true;
 }
@@ -256,7 +257,7 @@ void notifCount(int n) { count = n; }
 
 int ancsCount() { return count; }
 const NotifToast& ancsToast() { return toast; }
-void ancsToastDismiss() { if (toast.since && !toast.closing) toast.closing = millis() | 1; }
+void ancsToastDismiss() { if (toast.since && !toast.closing) toast.closing = stamp(millis()); }
 
 void ancsSelfTest() {
   const uint8_t r[] = {ATTR_APP_ID, 3, 0, 'a', 'b', 'c', ATTR_TITLE, 2, 0, 'h', 'i'};

@@ -173,6 +173,7 @@ void setup() {
   goveeSelfTest();
   otaSelfTest();
   webuiSelfTest();
+  assert(stamp(0) == 1 && stamp(1000) == 1000 && 1000 - stamp(1000) == 0);  // jamais dans le futur
   { Spring s; for (int i = 0; i < 30; i++) s.step(1, 1 / 30.f, 900, 60); assert(fabsf(s.x - 1) < 0.01f); }  // 30 images/s : stable
   LedColor red = hueColor(0), green = hueColor(120), blue = hueColor(240);  // roue des teintes HSV
   assert(red.r == 255 && !red.g && !red.b && green.g == 255 && !green.r && blue.b == 255 && !blue.g);
