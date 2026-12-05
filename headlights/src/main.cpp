@@ -165,6 +165,7 @@ static void startBle() {
   NimBLEDevice::setSecurityAuth(false, false, true);  // chiffré (Secure Connections) à chaque connexion, rien d'enregistré
   NimBLEServer* srv = NimBLEDevice::createServer();
   srv->setCallbacks(new ServerCB());
+  srv->advertiseOnDisconnect(true);  // NimBLE 2.x : désactivé par défaut, le relais restait invisible après la 1re déconnexion
   NimBLEService* svc = srv->createService(SVC_UUID);
   svc->createCharacteristic(MODE_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC)->setCallbacks(new ModeCB());
   svc->createCharacteristic(KEY_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::WRITE |
