@@ -8,6 +8,7 @@
 #include "lights.h"
 #include "app.h"
 #include "config.h"
+#include "govee.h"
 
 // Mêmes UUID que le relais
 static const char* SVC_UUID = "6a3e0001-1f5b-4c4e-9a63-0e1c5d2b7f10";
@@ -209,11 +210,14 @@ void lightsService(bool lightsPage) {
   if (connecting) return;
   if (modeChr) { modeChr = nullptr; dirty = true; }  // relais perdu (hors de portée, coupé, ou il a refusé ce M5Dial)
   if (!want) { found = false; return; }
+  // Nouvelle connexion : seulement sur la page, et jamais pendant celle des LED (deux connexions à la fois
+  // réinitialisaient la pile Bluetooth : plantage du M5Dial en passant de Phares à LED).
+  if (!lightsPage || goveeBusy()) return;
   if (found) {
     found = false;
     connecting = true;
     if (xTaskCreate(connectTask, "lights_conn", 4096, nullptr, 1, nullptr) != pdPASS) connecting = false;
-  } else if (lightsPage && !NimBLEDevice::getScan()->isScanning() && millis() - retryAt > 5000) {
+  } else if (!NimBLEDevice::getScan()->isScanning() && millis() - retryAt > 5000) {
     retryAt = millis();
     NimBLEDevice::getScan()->start(4000, false);
   }

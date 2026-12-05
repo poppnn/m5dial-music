@@ -167,11 +167,12 @@ void goveeService(bool ledPage) {
   if (connecting) return;
   if (goveeWr) { goveeWr = nullptr; dirty = true; }
   if (!want) { goveeFound = false; return; }
+  if (!ledPage || lightsBusy()) return;  // une seule connexion à la fois (voir lightsService)
   if (goveeFound) {
     goveeFound = false;
     connecting = true;
     if (xTaskCreate(connectTask, "govee_conn", 4096, nullptr, 1, nullptr) != pdPASS) connecting = false;
-  } else if (ledPage && !NimBLEDevice::getScan()->isScanning() && millis() - goveeRetry > 8000) {
+  } else if (!NimBLEDevice::getScan()->isScanning() && millis() - goveeRetry > 8000) {
     goveeRetry = millis();
     NimBLEDevice::getScan()->start(4000, false);  // asynchrone : l'UI continue de tourner
   }
