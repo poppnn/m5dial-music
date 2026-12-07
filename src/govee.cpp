@@ -65,6 +65,7 @@ void goveeInit() {
 
 bool goveeConnected() { return goveeWr != nullptr; }
 bool goveeBusy() { return connecting; }
+bool goveeWaiting() { return goveeWanted && !goveeWr; }
 
 LedColor hueColor(int hue) {
   float h = (hue % 360) / 60.f, x = 1 - fabsf(fmodf(h, 2) - 1);
@@ -151,7 +152,8 @@ void goveeService(bool ledPage) {
   wasWanted = want;
   if (goveeWr && goveeClient && goveeClient->isConnected()) {
     // Page quittée : la place est rendue, une fois envoyés les derniers réglages
-    if (!want && !colorPending && ledBri == ledBriSent) { goveeClient->disconnect(); return; }
+    // ou tout de suite si la page Phares attend sa connexion (une seule connexion en cours de changement à la fois)
+    if ((!want || lightsWaiting()) && !colorPending && ledBri == ledBriSent) { goveeClient->disconnect(); return; }
     if (now - lastSend < GOVEE_MIN_GAP_MS) return;
     if (colorPending) {
       colorPending = false;
@@ -167,7 +169,7 @@ void goveeService(bool ledPage) {
   if (connecting) return;
   if (goveeWr) { goveeWr = nullptr; dirty = true; }
   if (!want) { goveeFound = false; return; }
-  if (!ledPage || lightsBusy()) return;  // une seule connexion à la fois (voir lightsService)
+  if (!ledPage || lightsBusy() || lightsConnected()) return;  // relais d'abord déconnecté (voir lightsService)
   if (goveeFound) {
     goveeFound = false;
     connecting = true;
