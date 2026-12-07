@@ -19,7 +19,7 @@ static NimBLEClient* client = nullptr;
 static NimBLERemoteCharacteristic* modeChr = nullptr;
 static NimBLEAddress addr;
 static volatile bool found = false, connecting = false;
-static volatile bool known = false, wanted = false;  // adresse déjà vue ; page Phares ouverte (ou quittée à l'instant)
+static volatile bool known = false, wanted = false;  // adresse déjà vue ; page Phares ouverte
 static uint32_t retryAt = 0;
 static std::mutex mtx;
 static std::string names[LIGHT_MODES];
@@ -39,10 +39,9 @@ bool lightsScanResult(const NimBLEAdvertisedDevice* d) {
   if (!d->isAdvertisingService(NimBLEUUID(SVC_UUID))) return false;
   addr = d->getAddress();
   known = true;
-  if (wanted) {  // hors de la page Phares (scan de la page LED) : adresse gardée, le scan continue pour les LED
-    found = true;
-    NimBLEDevice::getScan()->stop();
-  }
+  if (!wanted) return true;  // hors de la page Phares (scan de la page LED) : adresse gardée, le scan continue pour les LED
+  found = true;
+  NimBLEDevice::getScan()->stop();
   return true;
 }
 
@@ -197,7 +196,7 @@ void lightsService(bool lightsPage) {
   static bool wasWanted = false;
   if (lightsPage) pageAt = stamp(now);
   bool want = pageAt && now - pageAt < OFF_PAGE_MS;
-  wanted = want;
+  wanted = lightsPage;  // la connexion ne part que de la page : hors d'elle, arrêter le scan ne servirait à rien
   if (want && !wasWanted) {  // arrivée sur la page : adresse connue = connexion directe, sinon scan tout de suite
     found = known;
     retryAt = now - 5000;

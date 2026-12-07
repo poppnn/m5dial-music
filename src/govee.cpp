@@ -23,7 +23,7 @@ static NimBLERemoteCharacteristic* goveeWr = nullptr;
 static NimBLEAddress goveeAddr;
 static volatile bool goveeFound = false;
 static volatile bool connecting = false;  // connexion en cours dans connectTask
-static volatile bool goveeKnown = false, goveeWanted = false;  // adresse déjà vue ; page LED ouverte (ou quittée à l'instant)
+static volatile bool goveeKnown = false, goveeWanted = false;  // adresse déjà vue ; page LED ouverte
 uint32_t goveeRetry = 0;
 bool ledOn = true, ledCustom = false;
 int ledWheel = WHEEL_BRI;
@@ -146,7 +146,7 @@ void goveeService(bool ledPage) {
   static bool wasWanted = false;
   if (ledPage) pageAt = stamp(now);
   bool want = pageAt && now - pageAt < OFF_PAGE_MS;
-  goveeWanted = want;
+  goveeWanted = ledPage;  // la connexion ne part que de la page : hors d'elle, arrêter le scan ne servirait à rien
   if (want && !wasWanted) goveeFound = goveeKnown;  // arrivée sur la page : adresse connue = connexion directe
   wasWanted = want;
   if (goveeWr && goveeClient && goveeClient->isConnected()) {
