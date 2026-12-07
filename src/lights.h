@@ -10,6 +10,7 @@ bool lightsScanResult(const NimBLEAdvertisedDevice* d);  // appelé par le scan 
 void lightsService(bool lightsPage);  // connexion / reconnexion, à chaque tour de loop() ; ne scanne que sur la page
 bool lightsConnected();
 bool lightsBusy();                    // connexion en cours
+bool lightsWaiting();                 // page Phares ouverte, relais pas encore connecté
 std::string lightsName(int mode);     // nom donné dans la Web UI du relais ; "" = aucun fichier pour ce mode
 bool lightsSend(int mode);            // false si non connecté ou mode vide
 

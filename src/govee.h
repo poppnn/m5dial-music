@@ -21,6 +21,7 @@ void goveeSelfTest();              // courbe de luminosité
 void goveeService(bool ledPage);   // connexion, envois limités en fréquence, mémorisation, à chaque tour de loop()
 bool goveeConnected();
 bool goveeBusy();                  // connexion à la barre en cours (tâche de fond)
+bool goveeWaiting();               // page LED ouverte, barre pas encore connectée
 void goveeSend(std::initializer_list<uint8_t> payload);
 void goveeColorChanged();          // couleur modifiée : envoyée au prochain goveeService()
 void goveeChanged();               // luminosité / état modifiés : mémorisés après 2 s sans changement

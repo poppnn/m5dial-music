@@ -47,6 +47,7 @@ bool lightsScanResult(const NimBLEAdvertisedDevice* d) {
 
 bool lightsConnected() { return modeChr != nullptr; }
 bool lightsBusy() { return connecting; }
+bool lightsWaiting() { return wanted && !modeChr; }
 
 std::string lightsName(int mode) {
   std::lock_guard<std::mutex> lock(mtx);
@@ -203,15 +204,16 @@ void lightsService(bool lightsPage) {
   }
   wasWanted = want;
   if (modeChr && client && client->isConnected()) {
-    if (!want && !connecting) client->disconnect();  // page quittée : la place est rendue
+    // Page quittée : la place est rendue, tout de suite si la page LED attend sa connexion
+    if ((!want || goveeWaiting()) && !connecting) client->disconnect();
     return;
   }
   if (connecting) return;
   if (modeChr) { modeChr = nullptr; dirty = true; }  // relais perdu (hors de portée, coupé, ou il a refusé ce M5Dial)
   if (!want) { found = false; return; }
-  // Nouvelle connexion : seulement sur la page, et jamais pendant celle des LED (deux connexions à la fois
-  // réinitialisaient la pile Bluetooth : plantage du M5Dial en passant de Phares à LED).
-  if (!lightsPage || goveeBusy()) return;
+  // Nouvelle connexion : seulement sur la page, et une fois la barre LED déconnectée (ouvrir une connexion pendant
+  // que l'autre se fermait ou s'ouvrait réinitialisait la pile Bluetooth : plantage en passant de Phares à LED).
+  if (!lightsPage || goveeBusy() || goveeConnected()) return;
   if (found) {
     found = false;
     connecting = true;
