@@ -8,6 +8,7 @@
 enum Page : uint8_t {
   PAGE_MUSIC, PAGE_LED, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET,
   PAGE_LIGHTS,  // relais phares (ajoutée après les autres : numéros gardés)
+  PAGE_SCENES,  // scènes : LED + phares en un appui (réglées dans la Web UI)
   PAGE_COUNT
 };
 extern const char* const PAGE_NAMES[PAGE_COUNT];  // noms affichés dans la Web UI
@@ -28,7 +29,7 @@ extern const PageOps* const PAGES[PAGE_COUNT];
 void drawBoot(uint32_t now);                // écran de démarrage (aucun appareil connecté)
 void musicTick(float dt, uint32_t now);     // à chaque image, quelle que soit la page (arc, titres)
 void musicVolumePing();                     // le volume vient de changer : anneau de volume visible
-void volumeWheel(int detents);              // molette = volume (pages Musique, Chrono, Système)
+void volumeWheel(int detents);              // molette = volume (pages Musique, Système)
 float volumeAlpha();                        // voile du volume : 0 fermé .. 1 ouvert (ressort)
 bool volumeAnimating();
 void drawVolumeRing(float alpha);           // anneau extérieur = volume, en fondu par-dessus la page
@@ -39,6 +40,12 @@ int callButtonAt(int x, int y);  // tap pendant un appel : +1 décrocher, -1 ref
 bool drawToast(uint32_t now);
 float toastScrim(uint32_t now);  // 0..1 : la page sous la carte de notification est assombrie d'autant
 bool toastShown(uint32_t now);
+
+void timerService(uint32_t now);  // minuteur (page PAGE_CHRONO) : fin du compte, sonnerie, sur toutes les pages
+void timerSelfTest();
+int sceneWants();                 // scène en cours d'envoi : 0 rien, 1 la barre LED, 2 le relais phares
+void sceneService(uint32_t now);  // avance la scène en cours (LED d'abord, puis phares : une connexion à la fois)
+void sceneSelfTest();
 
 extern uint16_t fpsShown;  // page Système : images/s et temps de rendu, mesurés par main.cpp
 extern float frameMsShown;

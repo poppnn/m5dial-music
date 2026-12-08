@@ -8,9 +8,9 @@
 #include "../settings.h"
 #include "../ui.h"
 
-extern const PageOps musicPage, ledPage, chronoPage, clockPage, systemPage, settingsPage, lightsPage;
-const PageOps* const PAGES[PAGE_COUNT] = {&musicPage, &ledPage, &chronoPage, &clockPage, &systemPage, &settingsPage, &lightsPage};
-const char* const PAGE_NAMES[PAGE_COUNT] = {"Music", "LED", "Stopwatch", "Clock", "System", "Settings", "Headlights"};
+extern const PageOps musicPage, ledPage, chronoPage, clockPage, systemPage, settingsPage, lightsPage, scenesPage;
+const PageOps* const PAGES[PAGE_COUNT] = {&musicPage, &ledPage, &chronoPage, &clockPage, &systemPage, &settingsPage, &lightsPage, &scenesPage};
+const char* const PAGE_NAMES[PAGE_COUNT] = {"Music", "LED", "Timer", "Clock", "System", "Settings", "Headlights", "Scenes"};
 
 // Téléphone connecté : un anneau part vers le bord en s'effaçant, une pastille d'accent gonfle avec un rebond et la
 // coche s'y trace, puis fondu vers l'interface (power.cpp).
@@ -46,5 +46,5 @@ void drawBoot(uint32_t now) {
   drawArcsLogo(now);
   uiText(uiFit(BLE_NAME, 190, F_TITLE), c, 160, F_TITLE, UI_INK);  // nom à choisir dans les réglages Bluetooth
   uiText("Waiting for phone", c, 182, F_BODY, UI_INK3);
-  uiChip(212, "Press to open", 0, rgb565(ACCENT_RGB[settings.accent][0]));  // pages sans téléphone (LED, chrono...)
+  uiChip(212, "Press to open", 0, rgb565(ACCENT_RGB[settings.accent][0]));  // pages sans téléphone (LED, minuteur...)
 }

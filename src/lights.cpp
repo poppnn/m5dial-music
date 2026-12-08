@@ -23,14 +23,41 @@ static volatile bool known = false, wanted = false;  // adresse déjà vue ; pag
 static uint32_t retryAt = 0;
 static std::mutex mtx;
 static std::string names[LIGHT_MODES];
+static std::string namesRaw, relayVer;  // sous mtx
+static volatile int pendingMode = -1;   // scène : mode à envoyer dès la connexion
+static int sentMode = -2;               // -2 : pas encore lu en NVS
 
-static void setNames(const std::string& v) {  // tâche BLE (notification) ou tâche de connexion
-  std::lock_guard<std::mutex> lock(mtx);
+// Découpe "nom\nnom..." (autant de noms que le relais a d'emplacements ; les autres sont vides). Sous mtx.
+static void splitNames(const std::string& v) {
   size_t p = 0;
   for (int i = 0; i < LIGHT_MODES; i++) {
     size_t e = v.find('\n', p);
     names[i] = p <= v.size() ? v.substr(p, e == std::string::npos ? std::string::npos : e - p) : "";
     p = e == std::string::npos ? v.size() + 1 : e + 1;
+  }
+}
+
+static void loadNames() {  // sous mtx : noms gardés depuis la dernière connexion
+  static bool loaded = false;
+  if (loaded) return;
+  loaded = true;
+  Preferences p;
+  p.begin("relay", true);
+  namesRaw = p.getString("names", "").c_str();
+  p.end();
+  splitNames(namesRaw);
+}
+
+static void setNames(const std::string& v) {  // tâche BLE (notification) ou tâche de connexion
+  std::lock_guard<std::mutex> lock(mtx);
+  loadNames();
+  splitNames(v);
+  if (v != namesRaw) {  // écrit seulement quand ils changent
+    namesRaw = v;
+    Preferences p;
+    p.begin("relay", false);
+    p.putString("names", v.c_str());
+    p.end();
   }
   dirty = true;
 }
@@ -51,14 +78,43 @@ bool lightsWaiting() { return wanted && !modeChr; }
 
 std::string lightsName(int mode) {
   std::lock_guard<std::mutex> lock(mtx);
+  loadNames();
   return mode >= 0 && mode < LIGHT_MODES ? names[mode] : "";
+}
+
+std::string lightsVersion() {
+  std::lock_guard<std::mutex> lock(mtx);
+  return relayVer;
+}
+
+int lightsSent() {
+  if (sentMode == -2) {
+    Preferences p;
+    p.begin("relay", true);
+    sentMode = p.getChar("sent", -1);
+    p.end();
+  }
+  return sentMode;
 }
 
 bool lightsSend(int mode) {
   if (!modeChr || lightsName(mode).empty()) return false;
   uint8_t m = mode;
-  return modeChr->writeValue(&m, 1, true);  // avec réponse : le relais a bien reçu
+  if (!modeChr->writeValue(&m, 1, true)) return false;  // avec réponse : le relais a bien reçu
+  if (lightsSent() != mode) {  // les ampoules ne renvoient pas leur état : le dernier envoi est gardé
+    sentMode = mode;
+    Preferences p;
+    p.begin("relay", false);
+    p.putChar("sent", mode);
+    p.end();
+  }
+  return true;
 }
+
+static volatile int pendingOk = -1;  // dernier envoi différé : -1 pas encore tenté, 0 refusé, 1 reçu
+void lightsSendLater(int mode) { pendingOk = -1; pendingMode = mode; }
+int lightsPendingResult() { return pendingOk; }
+bool lightsPending() { return pendingMode >= 0; }
 
 // ---------- mise à jour du relais ----------
 static const char* VER_UUID = "6a3e0004-1f5b-4c4e-9a63-0e1c5d2b7f10";  // lecture : version du relais
@@ -165,6 +221,12 @@ static void connectTask(void*) {
   NimBLERemoteCharacteristic* mc = nullptr;
   if (client->connect(addr)) {
     NimBLERemoteService* s = client->getService(SVC_UUID);
+    NimBLERemoteCharacteristic* vc = s ? s->getCharacteristic(VER_UUID) : nullptr;
+    if (vc) {
+      std::string v = vc->readValue();
+      std::lock_guard<std::mutex> lock(mtx);
+      relayVer = v;
+    }
     if (s && !unlock(s)) {
       setStatus("Relay paired with another M5Dial");
       s = nullptr;  // déconnecté plus bas
@@ -204,6 +266,12 @@ void lightsService(bool lightsPage) {
   }
   wasWanted = want;
   if (modeChr && client && client->isConnected()) {
+    if (pendingMode >= 0) {  // scène : un seul essai (mode vide ou refusé : abandonné, lightsSent() le dit)
+      int m = pendingMode;
+      pendingMode = -1;
+      pendingOk = lightsSend(m);
+      dirty = true;
+    }
     // Page quittée : la place est rendue, tout de suite si la page LED attend sa connexion
     if ((!want || goveeWaiting()) && !connecting) client->disconnect();
     return;

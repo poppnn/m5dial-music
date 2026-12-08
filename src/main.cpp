@@ -1,6 +1,6 @@
 /*
  * M5Dial -> télécommande multimédia BLE : iPhone via "Apple Media Service" (AMS, avec titre et
- * progression), Android et Windows via HID (touches multimédia). Plus LED Govee, chrono, page système.
+ * progression), Android et Windows via HID (touches multimédia). Plus LED Govee, phares, scènes, minuteur, page système.
  *
  * Modules : ble_phone (AMS + HID), govee (LED), display (rendu DMA),
  * power (rétroéclairage, extinction), anim (easing, glissements), pages/ (une page par fichier).
@@ -11,7 +11,7 @@
  *
  * Pages, swipe vertical pour passer de l'une à l'autre : Musique, LED, Chrono, Horloge, Système, Réglages (ordre
  * choisi dans la Web UI). Sans téléphone, l'écran de démarrage attend ; appui, tap ou glissement = ouvrir les pages
- * quand même (LED, chrono...). Il revient quand le téléphone se déconnecte.
+ * quand même (LED, minuteur...). Il revient quand le téléphone se déconnecte.
  *   Encodeur  gauche/droite : volume -/+ (LED : luminosité)
  *   Bouton central          : play/pause (LED : on/off, Chrono : départ/pause) ; tap : idem, sauf Musique
  *   Bouton central 0,6 s    : LED : molette = luminosité <-> teinte
@@ -173,6 +173,8 @@ void setup() {
   goveeSelfTest();
   otaSelfTest();
   webuiSelfTest();
+  timerSelfTest();
+  sceneSelfTest();
   assert(stamp(0) == 1 && stamp(1000) == 1000 && 1000 - stamp(1000) == 0);  // jamais dans le futur
   { Spring s; for (int i = 0; i < 30; i++) s.step(1, 1 / 30.f, 900, 60); assert(fabsf(s.x - 1) < 0.01f); }  // 30 images/s : stable
   LedColor red = hueColor(0), green = hueColor(120), blue = hueColor(240);  // roue des teintes HSV
@@ -202,8 +204,10 @@ void loop() {
   gbService();  // Android / Windows : lignes reçues de Gadgetbridge ou du programme PC
   if (ancsService()) { lastInput = millis(); dirty = true; }  // appel ou notification : écran rallumé
   clockService();  // heure reçue de l'iPhone : appliquée ici (I2C du RTC hors de la tâche BLE)
-  goveeService(page == PAGE_LED);
-  lightsService(page == PAGE_LIGHTS);
+  sceneService(millis());  // scène en cours : la barre LED, puis le relais, comme si leur page était ouverte
+  timerService(millis());
+  goveeService(page == PAGE_LED || sceneWants() == 1);
+  lightsService(page == PAGE_LIGHTS || sceneWants() == 2);
 
   // Encodeur (accumule les impulsions jusqu'à un cran complet)
   int detents = encoderDetents(settings.encSteps);

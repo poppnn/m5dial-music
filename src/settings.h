@@ -37,6 +37,25 @@ std::string pageOrderText(const uint8_t* order);
 bool settingsNight();         // luminosité de nuit en ce moment
 uint8_t settingsBacklight();  // luminosité de base de l'écran, 0..255 (jour ou nuit)
 
+// Scènes (page Scenes, réglées dans la Web UI) : LED et phares en un appui. Nom vide = scène non utilisée.
+#define SCENE_COUNT 4  // aussi dans la Web UI (webui_page.h)
+#define SCENE_NAME_MAX 16
+enum : uint8_t { SCENE_LED_KEEP, SCENE_LED_OFF, SCENE_LED_ON };
+struct Scene {
+  char name[SCENE_NAME_MAX + 1];
+  uint8_t led;               // SCENE_LED_*
+  uint8_t color;             // préréglage (LED_COLORS) si !custom
+  uint16_t hue;              // 0..359 si custom
+  uint8_t custom;            // 1 : teinte
+  uint8_t bri;               // 5..100 %
+  int8_t mode;               // mode des phares 0..LIGHT_MODES-1, -1 : inchangé
+};
+extern Scene scenes[SCENE_COUNT];
+void scenesSave();
+// Texte d'une scène pour la Web UI : "nom|led|couleur|teinte|teinte?|luminosité|phares". false si invalide.
+std::string sceneText(const Scene& s);
+bool sceneParse(const std::string& t, Scene& s);
+
 // Dernier état des LED Govee (préréglage, teinte, luminosité).
 struct LedState { uint8_t color; uint16_t hue; bool custom; uint8_t bri; };
 LedState ledStateLoad();

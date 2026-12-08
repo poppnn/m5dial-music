@@ -24,6 +24,8 @@ bool goveeBusy();                  // connexion à la barre en cours (tâche de 
 bool goveeWaiting();               // page LED ouverte, barre pas encore connectée
 void goveeSend(std::initializer_list<uint8_t> payload);
 void goveeColorChanged();          // couleur modifiée : envoyée au prochain goveeService()
+void goveePower(bool on);          // allumer / éteindre la barre : envoyé dès qu'elle est connectée
+bool goveeSettled();               // connectée et tout envoyé (scènes)
 void goveeChanged();               // luminosité / état modifiés : mémorisés après 2 s sans changement
 LedColor ledCurrent();             // couleur courante (préréglage ou teinte), avec son nom
 LedColor hueColor(int hue);        // teinte HSV à saturation et valeur maximales

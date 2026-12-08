@@ -132,10 +132,7 @@ static void wheel(int detents) {
   }
 }
 
-static void click() {
-  ledOn = !ledOn;
-  goveeSend({0x33, 0x01, (uint8_t)ledOn});
-}
+static void click() { goveePower(!ledOn); }  // envoyé tout de suite si la barre est connectée, sinon à la connexion
 
 static void swipeX(int dir) {
   ledColor = ledCustom ? (dir > 0 ? 0 : LED_COLOR_COUNT - 1) : (ledColor + dir + LED_COLOR_COUNT) % LED_COLOR_COUNT;

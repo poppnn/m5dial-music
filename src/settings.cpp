@@ -2,9 +2,13 @@
 #include "settings.h"
 #include "config.h"
 #include "clock.h"
+#include "govee.h"
+#include "lights.h"
 
 Settings settings = {ENC_STEPS_PER_DETENT, DIM_AFTER_MS / 1000, SLEEP_AFTER_MS / 60000, 50, 15, 0, 21, 7,
-                     NOTIF_SENDER, 0, 1, {PAGE_MUSIC, PAGE_LIGHTS, PAGE_LED, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET}};
+                     NOTIF_SENDER, 0, 1, {PAGE_MUSIC, PAGE_LIGHTS, PAGE_LED, PAGE_SCENES, PAGE_CHRONO, PAGE_CLOCK, PAGE_SYS, PAGE_SET}};
+static const Scene SCENE_EMPTY = {"", SCENE_LED_KEEP, 0, 0, 0, 100, -1};  // inutilisée : ne touche à rien
+Scene scenes[SCENE_COUNT] = {SCENE_EMPTY, SCENE_EMPTY, SCENE_EMPTY, SCENE_EMPTY};
 // Design system M5Dial Fluid : dégradé accent-a (haut de l'écran) -> accent-b (bas). Le texte d'accent utilise a.
 const uint32_t ACCENT_RGB[][2] = {{0xff7a45, 0xff2e7e}, {0x3ee0ff, 0x4a6dff}, {0xd4ff4a, 0x2fe39a},
                                   {0xffd84a, 0xff8f3d}, {0xffb3c2, 0xff4d6d}, {0xffffff, 0x9d9dab}};
@@ -12,10 +16,14 @@ const char* const ACCENT_NAMES[] = {"Ember", "Ocean", "Lime", "Gold", "Rose", "M
 const int ACCENT_COUNT = sizeof(ACCENT_RGB) / sizeof(ACCENT_RGB[0]);
 static Preferences prefs;
 
-// Ordre enregistré par un firmware d'avant la page Phares (6 pages) : gardé, Phares inséré juste après la musique.
+// Ordre enregistré par un firmware d'avant certaines pages : gardé, chaque page manquante insérée après sa voisine
+// (Phares après la musique, Scènes après les LED).
 static std::string pageOrderUpgrade(std::string s) {
-  size_t m = s.find('0' + PAGE_MUSIC);
-  return m == std::string::npos ? s : s.insert(m + 1, 1, (char)('0' + PAGE_LIGHTS));
+  for (auto [page, after] : {std::pair<int, int>{PAGE_LIGHTS, PAGE_MUSIC}, {PAGE_SCENES, PAGE_LED}}) {
+    size_t m = s.find('0' + after);
+    if (s.find('0' + page) == std::string::npos && m != std::string::npos) s.insert(m + 1, 1, (char)('0' + page));
+  }
+  return s;
 }
 
 void settingsLoad() {
@@ -36,12 +44,42 @@ void settingsLoad() {
   uint8_t order[PAGE_COUNT];
   size_t n = prefs.getBytesLength("pages");
   // Absent, ou d'un firmware qui avait d'autres pages (taille ou contenu différents) : ordre par défaut
-  if ((n == PAGE_COUNT || n == PAGE_COUNT - 1) && prefs.getBytes("pages", order, n) == n) {
+  if (n >= PAGE_COUNT - 2 && n <= PAGE_COUNT && prefs.getBytes("pages", order, n) == n) {
     std::string s;
     for (size_t i = 0; i < n; i++) s += (char)('0' + (order[i] < 10 ? order[i] : 9));
-    if (n == PAGE_COUNT - 1) s = pageOrderUpgrade(s);
-    if (pageOrderParse(s, order)) memcpy(settings.pageOrder, order, PAGE_COUNT);
+    if (pageOrderParse(pageOrderUpgrade(s), order)) memcpy(settings.pageOrder, order, PAGE_COUNT);
   }
+  if (prefs.getBytesLength("scenes") == sizeof(scenes)) prefs.getBytes("scenes", scenes, sizeof(scenes));
+  for (Scene& sc : scenes) {  // relu tel quel : bornes revérifiées (un octet abîmé ne doit rien casser)
+    Scene ok;
+    sc.name[SCENE_NAME_MAX] = 0;
+    if (!sceneParse(sceneText(sc), ok)) sc = SCENE_EMPTY;
+  }
+}
+
+void scenesSave() { prefs.putBytes("scenes", scenes, sizeof(scenes)); }
+
+std::string sceneText(const Scene& s) {
+  char b[64];
+  snprintf(b, sizeof(b), "|%u|%u|%u|%u|%u|%d", s.led, s.color, s.hue, s.custom, s.bri, s.mode);
+  return std::string(s.name) + b;
+}
+
+bool sceneParse(const std::string& t, Scene& s) {
+  size_t bar = t.find('|');
+  if (bar == std::string::npos || bar > SCENE_NAME_MAX) return false;
+  int led, color, hue, custom, bri, mode, used = 0;
+  if (sscanf(t.c_str() + bar, "|%d|%d|%d|%d|%d|%d%n", &led, &color, &hue, &custom, &bri, &mode, &used) != 6 ||
+      bar + used != t.size())
+    return false;
+  if (led < SCENE_LED_KEEP || led > SCENE_LED_ON || color < 0 || color >= LED_COLOR_COUNT || hue < 0 || hue > 359 ||
+      custom < 0 || custom > 1 || bri < 5 || bri > 100 || mode < -1 || mode >= LIGHT_MODES)
+    return false;
+  Scene r = {};
+  memcpy(r.name, t.data(), bar);
+  r.led = led; r.color = color; r.hue = hue; r.custom = custom; r.bri = bri; r.mode = mode;
+  s = r;
+  return true;
 }
 
 bool pageOrderParse(const std::string& s, uint8_t* order) {
@@ -96,11 +134,19 @@ void settingsSelfTest() {
   assert(inNight(23, 21, 7) && inNight(3, 21, 7) && !inNight(12, 21, 7) && !inNight(7, 21, 7));
   assert(inNight(2, 1, 5) && !inNight(6, 1, 5));
   uint8_t o[PAGE_COUNT] = {};
-  std::string x = "6";  // page Phares
-  assert(pageOrderUpgrade("530124") == "5306124" && pageOrderUpgrade("123450") == "1234506");  // ancien ordre gardé
+  std::string x = "67";  // pages Phares et Scènes
+  assert(pageOrderUpgrade("530124") == "53061724" && pageOrderUpgrade("1234560") == "17234560");  // ancien ordre gardé
+  assert(pageOrderUpgrade("53061724") == "53061724");
   assert(pageOrderParse("530124" + x, o) && o[0] == 5 && o[5] == 4 && pageOrderText(o) == "530124" + x);
   assert(!pageOrderParse("530125" + x, o) && !pageOrderParse("53012", o) && !pageOrderParse("53012a" + x, o));
-  assert(!pageOrderParse("012347" + x, o) && o[0] == 5);  // refusé : rien de modifié
+  assert(!pageOrderParse("012348" + x, o) && o[0] == 5);  // refusé : rien de modifié
+  Scene sc;
+  assert(sceneParse("Night|2|1|0|0|20|3", sc) && !strcmp(sc.name, "Night") && sc.led == 2 && sc.bri == 20 && sc.mode == 3);
+  assert(sceneText(sc) == "Night|2|1|0|0|20|3" && sceneParse("|0|0|0|0|100|-1", sc) && !sc.name[0]);
+  assert(!sceneParse("Night|2|1|0|0|200|3", sc) && !sceneParse("Night|2|1|0|0|20|3x", sc) && !sceneParse("Night", sc));
+  assert(!sceneParse("Night|3|1|0|0|20|3", sc) && !sceneParse("Night|2|1|0|0|20|8", sc) && !sceneParse("A|B|2|1|0|0|20|3", sc));
+  assert(!sceneParse("Seventeen chars!!|2|1|0|0|20|3", sc));
+  assert(sceneParse(sceneText(SCENE_EMPTY), sc) && sc.mode == -1 && sc.led == SCENE_LED_KEEP);  // vide : valide, ne touche à rien
 }
 
 LedState ledStateLoad() {

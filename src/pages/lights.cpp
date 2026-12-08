@@ -1,15 +1,33 @@
-// Page Phares (tous les firmwares) : les 4 modes des ampoules en 4 arcs autour de l'anneau. La molette (ou un
-// glissement) choisit le mode, l'appui l'envoie au relais. Arc d'accent = dernier mode envoyé, arc blanc = mode choisi
-// pas encore envoyé. Noms des modes : ceux donnés dans la Web UI du relais.
+// Page Phares (tous les firmwares) : les modes du relais (jusqu'à 8, seulement ceux qui ont un fichier) en arcs autour
+// de l'anneau. La molette (ou un glissement) choisit le mode, l'appui l'envoie au relais. Arc d'accent = dernier mode
+// envoyé (gardé à l'extinction), arc blanc = mode choisi pas encore envoyé. Noms : ceux donnés dans la Web UI du relais.
+#include <algorithm>
 #include "pages.h"
 #include "../anim.h"
 #include "../display.h"
 #include "../lights.h"
 #include "../ui.h"
 
-static int sel = 0, shownSel = 0;
-static int sent = -1;  // dernier mode envoyé (les ampoules ne renvoient pas leur état)
+static int sel = -1, shownSel = 0;  // mode choisi (numéro d'emplacement du relais) ; -1 : le dernier envoyé
 static uint32_t sentAt = 0;
+
+// Modes affichés : ceux qui ont un nom. Aucun (relais jamais vu, ou vide) : les 4 premiers emplacements.
+static int modeList(int* out) {
+  int n = 0;
+  for (int m = 0; m < LIGHT_MODES; m++)
+    if (!lightsName(m).empty()) out[n++] = m;
+  if (!n)
+    for (; n < 4; n++) out[n] = n;
+  return n;
+}
+
+static int find(const int* list, int n, int mode) {  // rang du mode dans la liste, -1 s'il n'y est pas
+  for (int i = 0; i < n; i++)
+    if (list[i] == mode) return i;
+  return -1;
+}
+
+static int posOf(const int* list, int n, int mode) { return std::max(0, find(list, n, mode)); }
 
 static std::string label(int m) {
   std::string n = lightsName(m);
@@ -19,20 +37,24 @@ static std::string label(int m) {
 static bool draw(float) {
   const int c = 120;
   uint32_t now = millis();
+  int list[LIGHT_MODES], n = modeList(list), sent = lightsSent();
+  if (find(list, n, sel) < 0) sel = find(list, n, sent) >= 0 ? sent : list[0];  // au début, ou mode retiré du relais
   if (!slideOutPhase) shownSel = sel;
-  for (int m = 0; m < LIGHT_MODES; m++) {
+  float seg = 360.f / n, gap = n > 4 ? 4 : 6;
+  for (int i = 0; i < n; i++) {
+    int m = list[i];
     Paint p = m == sent ? GRAD : m == sel ? solid(UI_INK) : solid(UI_SURFACE2);
-    uiArc(112, m == sel ? 8 : 6, -90 + m * 90 + 6, 78, p);
+    uiArc(112, m == sel ? 8 : 6, -90 + i * seg + gap, seg - 2 * gap, p);
   }
   uiText("HEADLIGHTS", c, 40, F_CAPTION, UI_INK3);
   float keep = uiAlpha;
   uiAlpha *= slideAlpha;
   int off = (int)slideOff;
-  std::string n = label(shownSel);
-  bool empty = n.empty();
-  uiText(empty ? "Empty" : uiFit(n, 170, F_TITLE), c + off, 104, F_TITLE, empty ? UI_INK3 : UI_INK);
+  std::string name = label(shownSel);
+  bool empty = name.empty();
+  uiText(empty ? "Empty" : uiFit(name, 170, F_TITLE), c + off, 104, F_TITLE, empty ? UI_INK3 : UI_INK);
   char cap[24];
-  snprintf(cap, sizeof(cap), "MODE %d / %d", shownSel + 1, LIGHT_MODES);
+  snprintf(cap, sizeof(cap), "MODE %d / %d", posOf(list, n, shownSel) + 1, n);
   uiText(cap, c + off, 136, F_CAPTION, UI_INK3);
   uiAlpha = keep;
   bool conn = lightsConnected(), justSent = sent == sel && now - sentAt < 1500;
@@ -47,7 +69,8 @@ static bool draw(float) {
 }
 
 static void select(int dir) {
-  sel = (sel + dir + LIGHT_MODES) % LIGHT_MODES;
+  int list[LIGHT_MODES], n = modeList(list);
+  sel = list[(posOf(list, n, sel) + dir + n) % n];
   startSlide(-dir, false);  // mode suivant : le nom part vers la gauche
 }
 
@@ -56,7 +79,7 @@ static void wheel(int detents) {
 }
 
 static void click() {
-  if (lightsSend(sel)) { sent = sel; sentAt = millis(); }
+  if (lightsSend(sel)) sentAt = millis();
 }
 
 static void swipeX(int dir) { select(-dir); }  // glisser vers la gauche = mode suivant

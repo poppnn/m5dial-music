@@ -37,7 +37,7 @@ int ledWheel = WHEEL_BRI;
 #define SAVE_AFTER_MS    2000 // mémorisation NVS 2 s après le dernier changement (pas une écriture par cran)
 int ledColor = 0, ledBri = 100, ledHue = 0;
 static int ledBriSent = -1;
-static bool colorPending = false;
+static bool colorPending = false, powerPending = false;
 static uint32_t lastSend = 0, changedAt = 0;
 
 class GoveeScanCB : public NimBLEScanCallbacks {
@@ -133,6 +133,17 @@ static void connectTask(void*) {
 }
 
 void goveeChanged() { changedAt = stamp(millis()); }
+
+void goveePower(bool on) {
+  ledOn = on;
+  powerPending = true;
+  if (!on) {  // éteinte : ni couleur ni luminosité derrière (elles la rallumeraient)
+    colorPending = false;
+    ledBriSent = ledBri;
+  }
+}
+
+bool goveeSettled() { return goveeWr && !powerPending && !colorPending && ledBri == ledBriSent; }
 void goveeColorChanged() { colorPending = true; goveeChanged(); }
 
 // Connexion / reconnexion, seulement sur la page LED (et OFF_PAGE_MS après l'avoir quittée) : le M5Dial n'a que 3
@@ -153,9 +164,13 @@ void goveeService(bool ledPage) {
   if (goveeWr && goveeClient && goveeClient->isConnected()) {
     // Page quittée : la place est rendue, une fois envoyés les derniers réglages
     // ou tout de suite si la page Phares attend sa connexion (une seule connexion en cours de changement à la fois)
-    if ((!want || lightsWaiting()) && !colorPending && ledBri == ledBriSent) { goveeClient->disconnect(); return; }
+    if ((!want || lightsWaiting()) && goveeSettled()) { goveeClient->disconnect(); return; }
     if (now - lastSend < GOVEE_MIN_GAP_MS) return;
-    if (colorPending) {
+    if (powerPending) {
+      powerPending = false;
+      goveeSend({0x33, 0x01, (uint8_t)ledOn});
+      lastSend = now;
+    } else if (colorPending) {
       colorPending = false;
       sendColor(ledCurrent());
       lastSend = now;

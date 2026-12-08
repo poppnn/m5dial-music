@@ -43,6 +43,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;color:var(--
 <section><h2>Settings</h2><div id="set"></div><div class="row"><button id="save">Save</button></div></section>
 <section><h2>Page order</h2><p class="muted">Swipe up = next page. The first one opens after the boot screen.</p><div id="pages"></div><div class="row"><button id="save4">Save</button></div></section>
 <section><h2>LEDs</h2><div id="led"></div><div class="row"><button id="save2">Save</button></div></section>
+<section><h2>Scenes</h2><p class="muted">Scenes page: one press sets the LEDs, then the headlights. A scene with no name is hidden. Headlight modes: names from the last connection to the relay.</p><div id="scenes"></div><div class="row"><button id="save5">Save</button></div></section>
 <section><h2>Wi-Fi (hotspot for updates)</h2>
 <label>Name<input id="ssid" maxlength="32" autocomplete="off"></label>
 <label>Password<input id="pass" type="password" maxlength="63" placeholder="unchanged" autocomplete="off"></label>
@@ -75,13 +76,26 @@ function render(){
  row(led,"Colour",sel("ledColor",cfg.ledColors.map((n,i)=>[i,n])));
  const c=document.createElement("input");c.type="checkbox";c.id="f_ledCustom";c.checked=!!cfg.ledCustom;c.style.minHeight="auto";row(led,"Use hue instead",c);
  for(const [k,t,lo,hi] of [["ledHue","Hue",0,359],["ledBri","Brightness",5,100]]){const r=document.createElement("input");r.type="range";r.min=lo;r.max=hi;r.value=cfg[k];r.id="f_"+k;r.setAttribute("aria-label",t);row(led,t,r)}
- order=[...cfg.pageOrder].map(Number);pages();
+ scenes();order=[...cfg.pageOrder].map(Number);pages();
  $("ssid").value=cfg.wifiSsid;const d=$("devs");d.textContent="";
  if(!cfg.devices.length)d.innerHTML='<p class="muted">None.</p>';
  for(const dev of cfg.devices){const r=document.createElement("div");r.className="dev";const b=document.createElement("button");b.className="ghost";b.textContent="Forget";
   b.onclick=()=>post("/forget?id="+encodeURIComponent(dev.id)).then(()=>msg("Will be forgotten at restart: "+(dev.name||dev.id)));
   r.append(dev.name||dev.id.split("/")[0],b);d.append(r)}
 }
+// Scènes : "nom|led|couleur|teinte|teinte?|luminosité|phares" (src/settings.h)
+function scenes(){const box=$("scenes");box.textContent="";
+ const modes=[[-1,"Unchanged"],...cfg.relayModes.map((n,i)=>[i,(i+1)+". "+(n||"(empty)")]).filter((m,i)=>cfg.relayModes[i]||!cfg.relayModes.some(Boolean)&&i<4)];
+ for(let i=0;i<4;i++){const v=String(cfg["sc"+i]).split("|"),[name,led,col,hue,cus,bri,mode]=[v[0],...v.slice(1).map(Number)];
+  const s=document.createElement("div");s.style.marginBottom="10px";const h=document.createElement("p");h.className="cap";h.textContent="Scene "+(i+1);s.append(h);
+  const n=document.createElement("input");n.id="s"+i+"n";n.maxLength=16;n.value=name;n.placeholder="Name (empty = hidden)";row(s,"Name",n);
+  const mk=(id,list,val)=>{const e=document.createElement("select");e.id=id;for(const [x,t] of list){const o=new Option(t,x);o.selected=x==val;e.add(o)}return e};
+  row(s,"LEDs",mk("s"+i+"l",[[0,"Unchanged"],[1,"Off"],[2,"On"]],led));
+  row(s,"Colour",mk("s"+i+"c",[...cfg.ledColors.map((t,k)=>[k,t]),[-1,"Hue"]],cus?-1:col));
+  for(const [k,t,lo,hi,val] of [["h","Hue",0,359,hue],["b","Brightness",5,100,bri]]){const r=document.createElement("input");r.type="range";r.min=lo;r.max=hi;r.value=val;r.id="s"+i+k;r.setAttribute("aria-label","Scene "+(i+1)+" "+t);row(s,t,r)}
+  const ml=modes.some(m=>m[0]==mode)?modes:[...modes,[mode,(mode+1)+". (unknown)"]];row(s,"Headlights",mk("s"+i+"m",ml,mode));box.append(s)}}
+function sceneText(i){const g=k=>$("s"+i+k).value,c=+g("c");
+ return g("n").replace(/\|/g,"").trim()+"|"+g("l")+"|"+(c<0?0:c)+"|"+g("h")+"|"+(c<0?1:0)+"|"+g("b")+"|"+g("m")}
 function pages(){const p=$("pages");p.textContent="";order.forEach((n,i)=>{const r=document.createElement("div");r.className="dev";
  const b=document.createElement("span");b.className="row";b.style.margin="0";
  for(const [t,d,l] of [["↑",-1,"up"],["↓",1,"down"]]){const k=document.createElement("button");k.className="ghost";k.textContent=t;k.setAttribute("aria-label",cfg.pages[n]+" "+l);
@@ -90,11 +104,11 @@ function pages(){const p=$("pages");p.textContent="";order.forEach((n,i)=>{const
 async function post(url,body,type){const r=await fetch(url,{method:"POST",body,headers:type?{"Content-Type":type}:{}});const j=await r.json();
  if(!r.ok)throw new Error(j.error||r.status);if(j.firmware){cfg=j;render()}return j}
 function gather(){const o={};for(const k in names)o[k]=+$("f_"+k).value;o.ledColor=+$("f_ledColor").value;o.ledCustom=$("f_ledCustom").checked?1:0;
- o.ledHue=+$("f_ledHue").value;o.ledBri=+$("f_ledBri").value;o.pageOrder=order.join("");return o}
+ o.ledHue=+$("f_ledHue").value;o.ledBri=+$("f_ledBri").value;o.pageOrder=order.join("");for(let i=0;i<4;i++)o["sc"+i]=sceneText(i);return o}
 async function save(extra){try{await post("/config",JSON.stringify({...gather(),...extra}),"application/json");msg("Saved.")}catch(e){msg("Refused: "+e.message)}}
-$("save").onclick=$("save2").onclick=$("save4").onclick=()=>save({});
+$("save").onclick=$("save2").onclick=$("save4").onclick=$("save5").onclick=()=>save({});
 $("save3").onclick=()=>{const w={wifiSsid:$("ssid").value};if($("pass").value)w.wifiPass=$("pass").value;save(w).then(()=>$("pass").value="")};
-$("exp").onclick=()=>{const c={...cfg};for(const k of["accents","ledColors","opts","devices","pages"])delete c[k];
+$("exp").onclick=()=>{const c={...cfg};for(const k of["accents","ledColors","opts","devices","pages","relayModes"])delete c[k];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,1)],{type:"application/json"}));a.download="m5dial-config.json";a.click()};
 $("impb").onclick=()=>$("imp").click();
 $("imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const c=JSON.parse(await f.text());delete c.firmware;

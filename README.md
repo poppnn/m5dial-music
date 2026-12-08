@@ -33,16 +33,17 @@ pythonw tools/windows/m5dial_pc.py
 It reads what Windows shows in its media panel (Spotify, Apple Music, browser...) and the Windows notifications
 (Settings › Privacy › Notifications must allow access). To start it with Windows: shortcut in `shell:startup`.
 
-6 pages, vertical swipe (up = next): **Music**, **LED**, **Stopwatch**, **Clock**, **System**, **Settings**. Their order
+8 pages, vertical swipe (up = next): **Music**, **Headlights**, **LED**, **Scenes**, **Timer**, **Clock**, **System**,
+**Settings**. Their order
 is set in the **Web UI** (Page order); the first one opens after the boot screen.
 
-- Wheel: volume − / + (LED: brightness or hue)
-- Wheel press: play / pause, the wheel only (a touch never pauses the music). LED: on / off, Stopwatch: start / pause (press or tap)
+- Wheel: volume − / + (LED: brightness or hue, Timer: ± 1 min, Headlights and Scenes: pick)
+- Wheel press: play / pause, the wheel only (a touch never pauses the music). LED: on / off, Timer: start / pause (press or tap)
 - Short hold (0.6 s) on the wheel: LED page, switch the wheel between brightness and hue
 - Hold (2 s) on the wheel: power off on battery (on USB: deep sleep, unplug / replug to restart)
 - Battery saving: screen dims after 20 s without input (any input wakes it), automatic power off after 10 min
   without a connected Bluetooth device; the WAKE button turns it back on. Both delays are adjustable.
-- Swipe left / right: next / previous track (LED: colour, Stopwatch: reset)
+- Swipe left / right: next / previous track (LED: colour, Timer: reset)
 - Music screen: time of day, NOW PLAYING / PAUSED, title, artist, a **transport row** (⏮, play / pause in an accent
   disc, ⏭: tap them), elapsed and remaining time, and the progress arc (round ends).
 - iPhone: **shuffle** and **repeat** icons at the bottom (accent = on, a "1" badge = repeat one): tap them to change.
@@ -72,7 +73,7 @@ Or download a version's binaries from [Releases](https://github.com/poppnn/m5dia
 <!-- ![M5Dial mounted on the steering wheel](docs/img/volant.jpg) -->
 <!-- ![Music page (iPhone)](docs/img/page-musique.jpg) -->
 <!-- ![Govee LED page](docs/img/page-led.jpg) -->
-<!-- ![Stopwatch page](docs/img/page-chrono.jpg) -->
+<!-- ![Timer page](docs/img/page-chrono.jpg) -->
 <!-- ![System page](docs/img/page-systeme.jpg) -->
 <!-- ![Printed mount, back with the battery](docs/img/support-dos.jpg) -->
 *Photos coming: `docs/img/volant.jpg`, `page-musique.jpg`, `page-led.jpg`, `page-chrono.jpg`, `page-systeme.jpg`,
@@ -91,7 +92,7 @@ Close the Govee Home app: the bar only accepts one connection.
 
 ## Headlights
 
-For LED headlight bulbs sold with a 4-mode 433 MHz remote. A relay in the car, an **ESP32-C3 SuperMini** with a
+For LED headlight bulbs sold with a 433 MHz remote (up to 8 modes / buttons). A relay in the car, an **ESP32-C3 SuperMini** with a
 **CC1101** radio ([`headlights/`](headlights/src/main.cpp)), sends each mode exactly like the remote, from codes
 recorded with a **Flipper Zero** (`.sub` files: Read RAW, or a decoded Princeton key). The M5Dial (Headlights page,
 in every firmware) talks to the relay over Bluetooth, next to the phone and the Govee LEDs.
@@ -100,19 +101,29 @@ in every firmware) talks to the relay over Bluetooth, next to the phone and the 
   CSN → GPIO 7, GDO0 → GPIO 3.
 - **Install**: web flasher, section Headlights, "Install on the ESP32-C3".
 - **Codes**: press the relay's BOOT button (blue LED on), join the Wi-Fi **M5Dial Phares** (password `phares2026`),
-  open http://192.168.4.1, pick one `.sub` file per mode, name it, tap Test. BOOT again (or 10 min after the phone
+  open http://192.168.4.1, pick one `.sub` file per mode (up to 8), name it, tap Test. BOOT again (or 10 min after the phone
   leaves) turns the Wi-Fi off. Files are checked on upload (frequency in the CC1101 bands, RAW or Princeton).
-- **M5Dial**: Headlights page, turn = pick a mode, press = send. Accent arc = mode last sent (the bulbs do not report
-  their state), white arc = picked, not sent yet.
+- **M5Dial**: Headlights page, only the modes that have a file (one arc each), turn = pick a mode, press = send.
+  Accent arc = mode last sent (the bulbs do not report their state; remembered across power off), white arc = picked,
+  not sent yet. Mode names are remembered too: shown before the relay connects, and in the Web UI scenes.
+
+## Scenes
+
+The **Scenes** page applies up to 4 scenes in one press, set up in the **Web UI** (Scenes): a name (empty = hidden),
+the LEDs (unchanged, off, or on with a preset colour or a hue, and a brightness) and a headlight mode (or unchanged).
+Turn or swipe = pick a scene, press = apply: the M5Dial connects to the LED bar and sends, then to the relay (one
+Bluetooth connection at a time). The chip says **Done**, or which device was not found (20 s each at most).
 - The relay only accepts the first M5Dial that connects: it gives it a secret key over an encrypted link. "Forget the M5Dial" in its page to pair another one, or the same M5Dial after an install with "Erase device".
 
-## Stopwatch, Clock, System and Settings
+## Timer, Clock, System and Settings
 
-- **Stopwatch**: 7-segment display, hundredths, second-hand ring (one turn per minute). Press = start / pause,
-  swipe left or right = reset. It keeps running when you change page.
+- **Timer** (countdown, it replaces the stopwatch): turn = ± 1 minute (before starting: the duration, 1 to 180 min;
+  while running: the time left), press = start / pause, swipe = back to the set duration. At zero it beeps on any
+  page and wakes the screen, until the next input (1 min at most).
 - **Clock**: phone time and date, seconds ring. The M5Dial RTC keeps the time while
   disconnected and off; it is set again on every connection (and when daylight saving time changes).
 - **System**: last boot reason (normal, crash, watchdog, brownout), connected phone and its signal, Govee LEDs,
+  headlights relay (its version once connected since power-on, and whether it is connected now),
   CPU frequency and temperature, frames per second and render time, free RAM, uptime. Battery level cannot be
   measured: the M5Dial has no battery voltage or charge signal wired to the ESP32 (it would need a voltage divider
   soldered to an ADC GPIO).
@@ -172,7 +183,7 @@ through a fixed pill.
 
 While no device is connected, the M5Dial shows a logo (by default three concentric gradient arcs turning at
 different speeds), its Bluetooth name and "Waiting for phone". **Press to open**: a press or tap opens the pages anyway, a swipe up / down goes straight to the next / previous page, without a phone (LEDs,
-stopwatch, clock, settings; the Music page says "No phone"). When the phone connects later, the UI stays; when it
+timer, clock, settings; the Music page says "No phone"). When the phone connects later, the UI stays; when it
 disconnects, the boot screen comes back. Hold 2 s = power off, as everywhere. On connection from the boot screen, an accent badge pops
 up with a check mark drawing itself and a ring expanding towards the edge (0.8 s), and a fade leads to the UI. The Bluetooth setup (GATT discovery) runs in the background meanwhile, so
 the screen never freezes.

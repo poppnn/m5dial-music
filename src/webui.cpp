@@ -12,6 +12,7 @@
 #include "config.h"
 #include "gb.h"
 #include "govee.h"
+#include "lights.h"
 #include "ota.h"
 #include "settings.h"
 
@@ -51,6 +52,9 @@ std::string configJson() {
   for (int i = 0; i < PAGE_COUNT; i++) o += (i ? "," : "") + jsonStr(PAGE_NAMES[i]);
   o += "],\"wifiSsid\":" + jsonStr(wifiLoad(ssid, pass) ? ssid : "") + ",\"accents\":[";
   for (int i = 0; i < ACCENT_COUNT; i++) o += (i ? "," : "") + jsonStr(ACCENT_NAMES[i]);
+  for (int i = 0; i < SCENE_COUNT; i++) o += ",\"sc" + std::to_string(i) + "\":" + jsonStr(sceneText(scenes[i]));
+  o += ",\"relayModes\":[";  // noms gardés depuis la dernière connexion au relais ("" = emplacement vide)
+  for (int i = 0; i < LIGHT_MODES; i++) o += (i ? "," : "") + jsonStr(lightsName(i));
   o += "],\"ledColors\":[";
   for (int i = 0; i < LED_COLOR_COUNT; i++) o += (i ? "," : "") + jsonStr(LED_COLORS[i].name);
   o += "],\"opts\":{\"dimAfterS\":" + list(DIM_OPTS) + ",\"sleepAfterMin\":" + list(SLEEP_OPTS) +
@@ -102,6 +106,12 @@ std::string configApply(const std::string& js) {
   num(js, "ledHue", 0, 359, hue, err);
   num(js, "ledCustom", 0, 1, custom, err);
   num(js, "ledBri", 5, 100, bri, err);
+  Scene sc[SCENE_COUNT];
+  memcpy(sc, scenes, sizeof(sc));
+  for (int i = 0; i < SCENE_COUNT; i++) {
+    std::string key = "sc" + std::to_string(i);
+    if (gbField(js, key.c_str(), t) && !sceneParse(t, sc[i]) && err.empty()) err = key;
+  }
   std::string ssid, pass, oldSsid, oldPass;
   bool hasOld = wifiLoad(oldSsid, oldPass), setWifi = gbField(js, "wifiSsid", ssid) && !ssid.empty();
   if (setWifi) {  // mot de passe absent : celui déjà enregistré s'il s'agit du même réseau
@@ -111,6 +121,10 @@ std::string configApply(const std::string& js) {
   if (!err.empty()) return err;
   settings = s;
   settingsSave();
+  if (memcmp(sc, scenes, sizeof(sc))) {
+    memcpy(scenes, sc, sizeof(sc));
+    scenesSave();
+  }
   ledColor = color;
   ledHue = hue;
   ledCustom = custom;
@@ -208,4 +222,5 @@ void webuiSelfTest() {
   assert(configApply("{\"pageOrder\":\"001234\"}") == "pageOrder" && !memcmp(settings.pageOrder, keep.pageOrder, PAGE_COUNT));
   assert(configApply("{\"briNight\":80}") == "briNight" && settings.briNight == keep.briNight);  // pas dans la liste
   assert(configJson().find("\"briNight\":[5,10,15,20,30,40,50]") != std::string::npos);        // listes pour la page
+  assert(configApply("{\"briDay\":40,\"sc1\":\"Bad|9|0|0|0|50|-1\"}") == "sc1" && settings.briDay == keep.briDay);
 }

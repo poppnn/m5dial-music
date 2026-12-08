@@ -135,9 +135,10 @@
       <li>iPhone: tap the icons at the bottom = shuffle / repeat</li>
       <li>Incoming call (iPhone, Android with Gadgetbridge): tap the green button = answer, the red one = decline (or press / hold the wheel)</li>
       <li>Notification: app name and sender (contact in messaging apps), message text optional · press / tap / swipe = close</li>
-      <li>Swipe up or down: Music, LED, Stopwatch, Clock, System and Settings pages (order set in the Web UI)</li>
-      <li>No phone connected: press or tap the waiting screen to open the pages anyway (LEDs, stopwatch...), or swipe up / down to go straight to a page</li>
-      <li>Stopwatch: press = start / pause, swipe left or right = reset</li>
+      <li>Swipe up or down: Music, Headlights, LED, Scenes, Timer, Clock, System and Settings pages (order set in the Web UI)</li>
+      <li>No phone connected: press or tap the waiting screen to open the pages anyway (LEDs, timer...), or swipe up / down to go straight to a page</li>
+      <li>Timer: turn = ± 1 min, press = start / pause, swipe = reset; it beeps at zero on any page</li>
+      <li>Scenes: LEDs and headlights in one press, set up in the Web UI</li>
       <li>Clock: time and date</li>
       <li>Settings: turn = choose, press = edit then done: wheel, delays, day / night / auto brightness from the iPhone time, notifications (off / sender / full), accent (Ember, Ocean, Lime, Gold, Rose, Mono), paired devices</li>
     </ul>
@@ -155,7 +156,7 @@
 
   <section>
     <h2><span class="n">5</span>Headlights (optional)</h2>
-    <p>Drives LED headlight bulbs that come with a 4-mode remote: an <strong>ESP32-C3 SuperMini</strong> with a <strong>CC1101</strong> radio sits in the car and sends each mode like the remote, from codes recorded with a Flipper Zero. Every M5Dial firmware (section 1) has the Headlights page, right after Music.</p>
+    <p>Drives LED headlight bulbs that come with a remote (up to 8 modes): an <strong>ESP32-C3 SuperMini</strong> with a <strong>CC1101</strong> radio sits in the car and sends each mode like the remote, from codes recorded with a Flipper Zero. Every M5Dial firmware (section 1) has the Headlights page, right after Music.</p>
     <p><strong>Wiring</strong> (CC1101 → SuperMini): VCC → 3V3 (never 5 V), GND → GND, SCK → GPIO 4, MISO (GDO1) → GPIO 5, MOSI → GPIO 6, CSN → GPIO 7, GDO0 → GPIO 3. GDO2 stays free. Power the SuperMini from a 12 V → 5 V USB adapter.</p>
     <p>Plug the SuperMini in over USB-C, then:</p>
     <esp-web-install-button manifest="manifest-relay.json">
@@ -164,7 +165,7 @@
       <span slot="not-allowed">This page must be opened over HTTPS.</span>
     </esp-web-install-button>
     <ul>
-      <li><strong>Codes</strong>: on the Flipper, Sub-GHz → Read RAW (or Read, if it decodes a Princeton key), press one remote button, save. Do it for each of the 4 modes.</li>
+      <li><strong>Codes</strong>: on the Flipper, Sub-GHz → Read RAW (or Read, if it decodes a Princeton key), press one remote button, save. Do it for each mode (up to 8).</li>
       <li><strong>Send them</strong>: press the SuperMini's BOOT button (blue LED on), join the Wi-Fi <strong>M5Dial Phares</strong> (password <code>phares2026</code>), open <strong>http://192.168.4.1</strong>, pick a .sub file per mode, name it and tap <strong>Test</strong>. Press BOOT again when done (it also turns off 10 min after your phone leaves).</li>
       <li><strong>On the M5Dial</strong>: Headlights page, turn the wheel to pick a mode, press to send it. Accent arc = mode last sent.</li>
       <li><strong>Updating the relay</strong>: on the M5Dial, Settings &gt; Update also downloads the relay firmware, then the Headlights page sends it to the relay over Bluetooth. Or in the relay's page, Firmware: pick <a href="relay-firmware.bin" download>relay-firmware.bin</a>. A relay installed before this needs one update over USB (button above).</li>

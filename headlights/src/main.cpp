@@ -1,6 +1,6 @@
 // Relais phares (ESP32-C3 SuperMini + CC1101). Le M5Dial (firmware "iPhone + phares") s'y connecte en Bluetooth et
-// écrit le mode choisi (0..3) ; le C3 émet le fichier .sub du Flipper Zero de ce mode, comme la télécommande d'origine.
-// Bouton BOOT : Wi-Fi "M5Dial Phares" (http://192.168.4.1) pour envoyer les 4 fichiers, les nommer et les essayer ;
+// écrit le mode choisi (0..7) ; le C3 émet le fichier .sub du Flipper Zero de ce mode, comme la télécommande d'origine.
+// Bouton BOOT : Wi-Fi "M5Dial Phares" (http://192.168.4.1) pour envoyer jusqu'à 8 fichiers, les nommer et les essayer ;
 // encore un appui (ou 10 min après le départ du téléphone) : Wi-Fi coupé. LED bleue : allumée pendant le Wi-Fi, éteinte à l'émission.
 // Seul le premier M5Dial est accepté ensuite : lien chiffré, puis clé secrète que le relais lui a donnée une fois
 // (une adresse Bluetooth se copie, la clé non). "Forget the M5Dial" dans la Web UI : le prochain M5Dial la reçoit.
@@ -25,19 +25,19 @@
 #define PIN_LED  8   // LED bleue de la carte, allumée à l'état bas
 #define PIN_BOOT 9   // bouton BOOT, appuyé = bas
 
-#define SLOTS 4
+#define SLOTS 8  // le M5Dial n'affiche que les emplacements qui ont un fichier
 #define AP_SSID "M5Dial Phares"
 #define AP_PASS "phares2026"   // Wi-Fi ouvert seulement après un appui sur BOOT (accès à la voiture)
 #define AP_IDLE_MS 600000  // Wi-Fi coupé 10 min après le départ du téléphone
 
 // Mêmes UUID dans le firmware du M5Dial (src/lights.cpp)
 #define SVC_UUID   "6a3e0001-1f5b-4c4e-9a63-0e1c5d2b7f10"
-#define MODE_UUID  "6a3e0002-1f5b-4c4e-9a63-0e1c5d2b7f10"  // écriture : 1 octet, mode 0..3
+#define MODE_UUID  "6a3e0002-1f5b-4c4e-9a63-0e1c5d2b7f10"  // écriture : 1 octet, mode 0..SLOTS-1
 #define VER_UUID   "6a3e0004-1f5b-4c4e-9a63-0e1c5d2b7f10"  // lecture : version du firmware
 // Mise à jour par le M5Dial : 'B' + taille (4 octets, petit-boutiste), puis 'D' + données (écritures sans réponse,
 // dans l'ordre), puis 'E'. Lecture : "" en cours, "ok" (le relais redémarre), sinon l'erreur.
 #define OTA_UUID   "6a3e0005-1f5b-4c4e-9a63-0e1c5d2b7f10"
-#define NAMES_UUID "6a3e0003-1f5b-4c4e-9a63-0e1c5d2b7f10"  // lecture / notification : "nom\nnom\nnom\nnom" ("" = vide)
+#define NAMES_UUID "6a3e0003-1f5b-4c4e-9a63-0e1c5d2b7f10"  // lecture / notification : un nom par emplacement, séparés par "\n" ("" = vide)
 // Clé (lien chiffré) : lecture = la clé si aucun M5Dial n'en a encore reçu (elle lui est donnée), "ok" si ce lien
 // est reconnu, "" sinon ; écriture = la clé, pour être reconnu. Mode et mise à jour : liens reconnus seulement.
 #define KEY_UUID   "6a3e0006-1f5b-4c4e-9a63-0e1c5d2b7f10"

@@ -21,7 +21,7 @@ button.ghost{background:var(--s2);color:var(--ink);border:1px solid var(--ln);pa
 button:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}.info{font-size:14px;margin:6px 0 0}.ok{color:var(--ok)}.bad{color:var(--bad)}
 </style></head><body><main>
-<h1>Headlights</h1><p class="muted">One Flipper Zero .sub file per mode (Read RAW, or a decoded Princeton key). The M5Dial shows the names.</p>
+<h1>Headlights</h1><p class="muted">One Flipper Zero .sub file per mode (Read RAW, or a decoded Princeton key), up to 8 modes. The M5Dial shows only the modes that have a file, with their names.</p>
 <p id="msg" role="status" aria-live="polite"></p>
 <div id="slots"></div>
 <section><h2>M5Dial</h2><p class="muted" id="peer"></p><div class="row"><button class="ghost" id="forget">Forget the M5Dial</button></div></section>
