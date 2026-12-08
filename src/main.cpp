@@ -9,11 +9,11 @@
  * iPhone : un appel entrant prend tout l'écran (appui = décrocher, appui long = refuser) ; une notification
  * s'affiche par-dessus la page (app + expéditeur ; texte ou rien : Réglages), appui, tap ou glissement = la fermer.
  *
- * Pages, swipe vertical pour passer de l'une à l'autre : Musique, LED, Chrono, Horloge, Système, Réglages (ordre
+ * Pages, swipe vertical pour passer de l'une à l'autre : Musique, Phares, LED, Scènes, Minuteur, Horloge, Système, Réglages (ordre
  * choisi dans la Web UI). Sans téléphone, l'écran de démarrage attend ; appui, tap ou glissement = ouvrir les pages
  * quand même (LED, minuteur...). Il revient quand le téléphone se déconnecte.
  *   Encodeur  gauche/droite : volume -/+ (LED : luminosité)
- *   Bouton central          : play/pause (LED : on/off, Chrono : départ/pause) ; tap : idem, sauf Musique
+ *   Bouton central          : play/pause (LED : on/off, Minuteur : départ/pause) ; tap : idem, sauf Musique
  *   Bouton central 0,6 s    : LED : molette = luminosité <-> teinte
  *   Bouton central 2 s      : extinction (sur batterie)
  *   Swipe gauche / droite   : piste suivante / précédente (LED : couleur, Chrono : remise à zéro)
@@ -41,7 +41,7 @@
 #include "pages/pages.h"
 
 volatile bool dirty = true;
-uint32_t lastInput = 0;
+uint32_t lastInput = 0, lastGesture = 0;
 uint32_t frameNo = 0;
 static uint8_t pagePos = 0;     // rang dans settings.pageOrder
 static Page page = PAGE_MUSIC;  // = settings.pageOrder[pagePos]
@@ -219,11 +219,11 @@ void loop() {
 
   auto t = M5Dial.Touch.getDetail();
   uint32_t now = millis();
-  if (detents || M5Dial.BtnA.isPressed() || t.isPressed()) lastInput = now;  // réveille l'écran atténué
+  if (detents || M5Dial.BtnA.isPressed() || t.isPressed()) lastInput = lastGesture = now;  // réveille l'écran atténué
 
   // Aucun appareil connecté (ni geste) pendant settings.sleepAfterMin : extinction (0 = jamais)
   static uint32_t lastActive = 0;
-  if (linkMode != LINK_NONE || lastInput == now) lastActive = now;
+  if (linkMode != LINK_NONE || lastInput == now || timerActive()) lastActive = now;  // minuteur : pas d'extinction
   if (settings.sleepAfterMin && now - lastActive > settings.sleepAfterMin * 60000UL) shutdown("Sleeping...");
 
   // Bouton déjà utilisé (refus d'appel) : ignoré jusqu'à ce qu'il soit relâché, sinon le relâcher ferait un clic.

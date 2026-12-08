@@ -43,6 +43,7 @@ bool toastShown(uint32_t now);
 
 void timerService(uint32_t now);  // minuteur (page PAGE_CHRONO) : fin du compte, sonnerie, sur toutes les pages
 void timerSelfTest();
+bool timerActive();               // compte ou sonne : le M5Dial ne s'éteint pas seul
 int sceneWants();                 // scène en cours d'envoi : 0 rien, 1 la barre LED, 2 le relais phares
 void sceneService(uint32_t now);  // avance la scène en cours (LED d'abord, puis phares : une connexion à la fois)
 void sceneSelfTest();

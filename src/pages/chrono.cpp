@@ -20,6 +20,8 @@ static uint32_t totalMs = 5 * MIN_MS, remainMs = 5 * MIN_MS;  // durée choisie 
 static uint32_t endAt = 0, ringAt = 0;
 static bool running = false, ringing = false;
 
+bool timerActive() { return running || ringing; }
+
 static uint32_t remaining(uint32_t now) { return running ? (int32_t)(endAt - now) > 0 ? endAt - now : 0 : remainMs; }
 
 void timerService(uint32_t now) {
@@ -28,11 +30,12 @@ void timerService(uint32_t now) {
     remainMs = 0;
     ringing = true;
     ringAt = stamp(now);
-    lastInput = now;  // écran rallumé ; un geste après ça coupe la sonnerie
+    lastInput = now;  // écran rallumé
     dirty = true;
   }
   if (!ringing) return;
-  if ((int32_t)(lastInput - ringAt) > 0 || now - ringAt > RING_MS) {
+  // Un vrai geste après le début coupe la sonnerie (pas une notification ni un appel, qui rallument aussi l'écran)
+  if ((int32_t)(lastGesture - ringAt) > 0 || now - ringAt > RING_MS) {
     ringing = false;
     dirty = true;
     return;
