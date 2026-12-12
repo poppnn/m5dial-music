@@ -215,6 +215,7 @@ The print files will also be on **MakerWorld** (link coming).
 | [`cache_ecrou.stl`](hardware/cache_ecrou.stl) | 2 | flat base | none |
 | [`cache_factice.stl`](hardware/cache_factice.stl) | 1 | peg on the bed | under the dome rim |
 | [`support_volant_test.stl`](hardware/support_volant_test.stl) | optional | flat underside | none |
+| [`capot_ecran.stl`](hardware/capot_ecran.stl) | optional | top face on the bed (as exported) | none |
 
 PETG or ASA (PLA softens in a car in the sun), 4 perimeters, 30–40 % infill for the mount, 3 perimeters for the
 other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit on the wheel before the full print.
