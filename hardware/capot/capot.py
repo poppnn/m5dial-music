@@ -1,36 +1,41 @@
-"""Capot amovible pour l'écran du M5Dial (V1.1) : il s'emboîte sur la bague crantée tournante et garde l'écran sec
+"""Capot amovible pour l'écran du M5Dial (V1.1) monté sur le support de volant : il coiffe tout le M5Dial et se pose
+sur le support, pas sur le M5Dial (la bague ne tourne pas, la vitre n'est jamais touchée). Garde l'écran sec
 (humidité, givre en hiver). Génère hardware/capot_ecran.stl, en Python seul (pas de CAD ni de bibliothèque).
 
 Lancer :  python hardware/capot/capot.py
 
-Cotes du M5Dial V1.1 (plan officiel docs.m5stack.com) : bague tournante crantée Ø 51 (sommets des crans),
-14,6 mm de haut devant la collerette fixe. Le capot :
-- plateau de 2 mm, creusé de 0,8 mm sur Ø 40 : il repose sur la face de la bague, jamais sur la vitre ;
-- jupe de 7 mm (Ø intérieur 51,4) avec 8 bossages de 0,4 mm qui serrent les crans : tient sans forcer ;
-- une lèvre de 0,8 mm tout autour du plateau et une languette de 5 mm pour l'enlever d'un doigt.
+Cotes :
+- support (hardware/support_volant.stl, mesuré) : dessus plat de l'anneau du M5Dial, de Ø 45,6 à Ø 59,8, et sous lui
+  3,5 mm de tube plein Ø 59,8 tout autour (les fenêtres du tube commencent plus bas) ;
+- M5Dial (modèle officiel Dial_v1.1.stl) : tout tient dans Ø 51 ; sa face avant est à 23,1 mm au-dessus du support.
+Le capot :
+- jupe Ø intérieur 54 autour du M5Dial, plateau 0,9 mm au-dessus de sa face avant ;
+- il se pose à plat sur le dessus du support (couronne de Ø 54 à Ø 59,8) ;
+- une lèvre de 3 mm descend autour du tube, avec 8 bossages de 0,35 mm qui le tiennent sans forcer ;
+- un rebord de 0,8 mm en haut et une languette de 5 mm pour l'enlever d'un doigt.
 Imprimé plateau sur le plateau d'impression (tel qu'exporté) : aucun support.
 """
 import math
 import os
 import struct
 
-# shortcut: serrage réglé sur le plan (crans Ø 51), sans essai réel ; si trop lâche, BUMP 0.5, si trop dur, R_IN 25.8.
-R_IN = 25.7     # rayon intérieur de la jupe : crans Ø 51 + 0,2 de jeu
-WALL = 1.6      # épaisseur de la jupe
-LIP = 0.8       # lèvre du plateau tout autour (prise pour l'ongle)
-TAB = 5.0       # languette en plus de la lèvre, d'un côté
+# shortcut: serrage réglé sur les cotes du STL du support, sans essai réel ; trop lâche : BUMP 0.45, trop dur : R_TUBE 30.2.
+R_IN = 27.0     # rayon intérieur de la jupe : M5Dial Ø 51 + 1,5 de jeu
+R_TUBE = 30.1   # rayon intérieur de la lèvre : tube du support Ø 59,8 + 0,2 de jeu
+WALL = 1.6      # épaisseur de la lèvre
+LIP = 0.8       # rebord du plateau tout autour (prise pour l'ongle)
+TAB = 5.0       # languette en plus du rebord, d'un côté
 TAB_DEG = 18.0  # demi-largeur angulaire de la languette
 PLATE = 2.0     # épaisseur du plateau
-POCKET = 0.8    # creux au-dessus de la vitre
-R_POCKET = 20.0  # Ø 40 : la vitre fait ~Ø 36
-SKIRT = 7.0     # hauteur de la jupe sous le plateau (la bague en fait 14,6)
-CHAMFER = 0.6   # entrée chanfreinée de la jupe
+INSIDE = 24.0   # du plateau au dessus du support : face avant du M5Dial à 23,1 + 0,9 de jeu
+SKIRT = 3.0     # lèvre autour du tube (3,5 mm de tube plein sous le dessus)
+CHAMFER = 0.6   # entrée chanfreinée de la lèvre
 BUMPS = 8
-BUMP = 0.4      # saillie des bossages
-BUMP_DEG = 4.5  # demi-largeur angulaire d'un bossage (~4 mm de large)
+BUMP = 0.35     # saillie des bossages
+BUMP_DEG = 4.5  # demi-largeur angulaire d'un bossage (~4,7 mm de large)
 SEG = 360       # segments autour de l'axe
 
-R_OUT = R_IN + WALL
+R_OUT = R_TUBE + WALL
 
 
 def bump(t):  # saillie (mm) du bossage à l'angle t (degrés)
@@ -46,23 +51,23 @@ def tab(t):  # languette centrée sur 0°
 # Profil fermé (rayon, z) parcouru dans un sens ; z = 0 : face posée sur le plateau d'impression (dessus du capot
 # une fois en place). Chaque point est une fonction de l'angle : bossages et languette déforment le même profil, la
 # surface reste fermée.
-z_top = PLATE + SKIRT
+z_seat = PLATE + INSIDE  # face qui se pose sur le support
+z_end = z_seat + SKIRT
 PROFILE = [
     lambda t: (0.0, 0.0),                                   # axe, face extérieure
     lambda t: (R_OUT + LIP + tab(t), 0.0),
     lambda t: (R_OUT + LIP + tab(t), PLATE),
     lambda t: (R_OUT, PLATE),
-    lambda t: (R_OUT, z_top),                                # bord de la jupe
-    lambda t: (R_IN + CHAMFER, z_top),
-    lambda t: (R_IN, z_top - CHAMFER),
-    lambda t: (R_IN, PLATE + 6.0),
-    lambda t: (R_IN - bump(t), PLATE + 5.0),                 # bossages : rampe d'entrée, plat, rampe
-    lambda t: (R_IN - bump(t), PLATE + 2.5),
-    lambda t: (R_IN, PLATE + 1.5),
-    lambda t: (R_IN, PLATE),                                 # face qui repose sur la bague
-    lambda t: (R_POCKET, PLATE),
-    lambda t: (R_POCKET, PLATE - POCKET),
-    lambda t: (0.0, PLATE - POCKET),                         # axe, fond du creux
+    lambda t: (R_OUT, z_end),                                # bord de la lèvre
+    lambda t: (R_TUBE + CHAMFER, z_end),
+    lambda t: (R_TUBE, z_end - CHAMFER),
+    lambda t: (R_TUBE - bump(t), z_end - 1.0),               # bossages : rampe d'entrée, plat, rampe
+    lambda t: (R_TUBE - bump(t), z_seat + 1.0),
+    lambda t: (R_TUBE, z_seat + 0.4),
+    lambda t: (R_TUBE, z_seat),
+    lambda t: (R_IN, z_seat),                                # couronne posée sur le support
+    lambda t: (R_IN, PLATE),
+    lambda t: (0.0, PLATE),                                  # axe, dessous du plateau
 ]
 
 
@@ -128,4 +133,4 @@ if __name__ == "__main__":
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capot_ecran.stl")
     write_stl(out, tris)
     print(f"{os.path.normpath(out)} : {len(tris)} triangles, {vol / 1000:.1f} cm3, "
-          f"Ø {2 * (R_OUT + LIP):.1f} (languette {TAB} mm), hauteur {PLATE + SKIRT:.1f} mm")
+          f"Ø {2 * (R_OUT + LIP):.1f} (languette {TAB} mm), hauteur {z_end:.1f} mm")
