@@ -191,10 +191,11 @@ the screen never freezes.
 
 ## Steering wheel mount (3D printed)
 
-Made for the **OMP Corsica** steering wheel, reference **OD0-1954** (suede, black / blue spokes), **Ø 350 mm,
-95 mm dish**, 3 spokes, 6 × 70 mm bolt circle: [ompracing.com](https://www.ompracing.com/p/corsica-steering-wheel-suede/).
-The M5Dial sits between the **bottom spoke and the right spoke**, held by one M5 screw in each spoke's large hole
-(Ø 16, the one nearest the hub). Other wheels: edit the dimensions in the Fusion 360 script (below).
+Made for the **GT2i PRO 70** steering wheel, reference **MR-VOL003-NN-70** (suede, black), **Ø 350 mm, 70 mm dish**,
+3 spokes, 6 × 70 mm bolt circle: [gt2i.com](https://www.gt2i.com/fr/volants/73555-volant-gt2i-pro-70-peau-retournee-noirnoir-70mm-3661768522202.html).
+The M5Dial sits between the **bottom spoke and the right spoke**, held by one M5 screw in each spoke's hole nearest
+the hub (Ø ~20). Other wheels: edit the dimensions in the Fusion 360 script (below); the earlier OMP Corsica
+(95 mm dish) values are in its comments.
 
 The print files will also be on **MakerWorld** (link coming).
 
@@ -233,7 +234,7 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   "188 %" display on top, red + / black - battery wires), 2 more male Dupont jumper ends and 3 M1.4 × 4-5 mm
   self-tapping screws. It charges the same
   cell it came with. **Make sure it can't heat**: unsolder the puff sensor (or its heater wires) before use.
-- Per spoke (bottom and right): **M5 × 14 hex screw**, **fender washer M5 × 20** (a plain M5 washer drops into the Ø 16 hole), **M5 nut**.
+- Per spoke (bottom and right): **M5 × 14 hex screw**, **fender washer M5 × 25** (the spoke hole is ~Ø 20: an M5 × 20 washer may drop into it), **M5 nut**.
 
 ### Assembly
 
@@ -264,21 +265,23 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
      on (the display shows through its window). Slide the cartridge in like in the car.
 4. Push the shell's (or holder's) round collar into the tube from underneath (3 lugs into 3 notches) and **turn it
    35° clockwise as seen from below** until it clicks.
-5. Fit the mount behind the bottom and right spokes, one screw per spoke through the Ø 16 hole with the Ø 20
+5. Fit the mount behind the bottom and right spokes, one screw per spoke through the hole nearest the hub with the Ø 25
    washer, nut and screw head on either side (the hex pocket at the back of the pad holds a nut or a screw head),
    then press a **nut cap** onto each nut on the driver side, and clip the **dummy cap** into the left spoke's
-   Ø 16 hole (nothing is fixed there; the three spokes look alike).
+   hole (nothing is fixed there; the three spokes look alike). The dummy cap is still sized for the OMP Ø 16 hole.
 6. Before driving: turn the wheel lock to lock and check that nothing touches the stalks.
 
 ### Design notes
 
 - **Pads** as wide as the spoke at their rim end minus 1 mm (they do not stick out past the spoke edges), sloped like
-  the spoke (40°); on the M5Dial side each pad carries on with the same slope into the tube wall, so pads and tube
+  the spoke (30°); on the M5Dial side each pad carries on with the same slope into the tube wall, so pads and tube
   are one body. The low end of each slope is the first layer (`PAD_MIN` 0.2 mm): the part is 30.7 mm tall.
-- Pads set by fit checks on the wheel: the right pad at 90° to the bottom one, **96 mm between the two hole
-  centres**, both slopes 40°. Widths (bottom 40 mm, right 38 mm at the hole), 5 mm thickness and Ø 16 holes
-  measured with a caliper.
-- **M5Dial** centre 58.5 mm right of and 57.5 mm below the hub centre, 27.2 mm above the part's underside
+- Pads from the GT2i front photo (scale: the 6 × 70 bolt circle): both holes **64.6 mm from the hub centre**, the
+  right spoke 15.5° above horizontal (105.5° from the bottom one), spokes 46 mm wide at the hole, ~6° taper per side.
+  The **30° slope is estimated** from the 70 mm dish (40° measured on the 95 mm OMP): print the test part first
+  (`TEST_FIT` 1) and set `R_TILT` / `B_TILT` to what you measure. Spoke thickness assumed 5 mm.
+- **M5Dial** centre 65.2 mm right of and 49.6 mm below the hub centre (on the bisector of the two spokes, 82 mm
+  from the hub as before, so the horn button keeps its room), 27.2 mm above the part's underside
   (`DIAL_RISE`): its body goes through a flat 3.5 mm ring (Ø 45.6, 6 crush ribs), its clamp ring (Ø 49.8 × 12.6)
   goes on from underneath through the Ø 52.8 bore. The ring sits on a 3.5 mm tube with 3 arched windows (up to
   the ring) between 3 narrow pillars, kept clear of where the pads meet the tube; USB-C and the battery lead go

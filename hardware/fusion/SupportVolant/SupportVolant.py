@@ -1,4 +1,4 @@
-"""Fusion 360 : support M5Dial pour volant GT2i Race 350 mm (tulipage 90 mm).
+"""Fusion 360 : support M5Dial pour volant GT2i PRO 70 (Ø 350, profondeur 70, entraxe 6 x 70).
 Source de hardware/support_volant.stl. Fixé par une vis M5 + écrou + rondelle large par branche.
 
 Lancer : Utilitaires > Compléments > Scripts > "+" > dossier SupportVolant > Exécuter.
@@ -31,28 +31,28 @@ NAME = "Support M5Dial"
 # (nom, valeur par défaut, unité, commentaire). Les cotes MESURER viennent d'une photo ou d'une estimation.
 PARAMS = [
     ("DIAL_D", 51.0, "mm", "Ø extérieur de l'anneau = Ø du M5Dial"),
-    ("DEV_X", 58.5, "mm", "Centre M5Dial, X (au plus près du moyeu : ~3 mm des pattes)"),
-    ("DEV_Y", -57.5, "mm", "Centre M5Dial, Y"),
-    # Volant OMP Corsica 350, dish 95. Photos de l'utilisateur (règle + entraxe 6 x 70, perspective corrigée) :
-    # pente des branches ~43° ; au pied à coulisse : épaisseur 5, trous Ø 16, largeurs 40 (bas) et 38 (droite).
-    # Branche droite recalée sur la photo de face OMP (Corsica OD0-1954, Ø 350, dish 95 ; échelle : entraxe 6 x 70) :
-    # ses trous sont à la même distance du moyeu que ceux du bas, l'axe des trous monte de 12,7° et la branche
-    # s'affine vers la jante (bords à ~7,5° en haut et ~17,4° en bas, soit ~5° par côté).
-    ("R_X", 70.2, "mm", "Grand trou de la branche droite, X (centre du moyeu = 0 ; 96 mm entre les trous des deux branches)"),
-    ("R_Y", 1.5, "mm", "Grand trou de la branche droite, Y"),
-    ("R_RADIAL", 0.0, "deg", "Direction de la branche droite (à 90° de celle du bas, mesuré sur le volant)"),
-    ("R_TILT", 40.0, "deg", "Pente de la branche droite (essai sur le volant : 40°)"),
+    ("DEV_X", 65.2, "mm", "Centre M5Dial, X (bissectrice des deux branches, à 82 mm du moyeu comme sur l'OMP : place du klaxon)"),
+    ("DEV_Y", -49.6, "mm", "Centre M5Dial, Y"),
+    # Volant GT2i PRO 70 (MR-VOL003, Ø 350, profondeur 70, entraxe 6 x 70, jante 34 x 30). Mesuré sur la photo de face
+    # gt2i.com (échelle : entraxe 6 x 70, ±1 mm) : 2 trous par branche, le plus proche du moyeu à 64,6 mm, Ø ~19-20 ;
+    # branche droite à 15,5° au-dessus de l'horizontale ; largeur 46 au trou, ~6° par côté vers la jante.
+    # Ancien volant OMP Corsica 350 dish 95 : R 70.2 / 1.5 / 0°, B 0 / -64, pente 40°, largeurs 38 / 40, évasement 4°,
+    # M5Dial en 58.5 / -57.5.
+    ("R_X", 62.3, "mm", "Trou de la branche droite le plus proche du moyeu, X (centre du moyeu = 0)"),
+    ("R_Y", 17.3, "mm", "Trou de la branche droite, Y"),
+    ("R_RADIAL", 15.5, "deg", "Direction de la branche droite (photo : 15,5° au-dessus de l'horizontale)"),
+    ("R_TILT", 30.0, "deg", "ESTIMÉ : pente de la branche droite (40° sur l'OMP dish 95, ramené à la profondeur 70) ; vérifier avec TEST_FIT"),
     ("R_DZ", 0.0, "mm", "Profondeur du trou droit par rapport au trou bas (même distance du moyeu : 0)"),
-    ("R_SPOKE_W", 38.0, "mm", "Largeur de la branche droite au trou (mesurée)"),
-    ("R_TAPER", 4.0, "deg", "Évasement de la branche droite, par côté (plus large vers le moyeu, photo du volant réel ~4°)"),
-    ("B_X", 0.0, "mm", "MESURER : grand trou de la branche du bas, X"),
-    ("B_Y", -64.0, "mm", "MESURER : grand trou de la branche du bas, Y"),
+    ("R_SPOKE_W", 46.0, "mm", "Largeur de la branche droite au trou (photo)"),
+    ("R_TAPER", 6.0, "deg", "Évasement de la branche droite, par côté (plus large vers le moyeu, photo ~6°)"),
+    ("B_X", 0.0, "mm", "Trou de la branche du bas le plus proche du moyeu, X"),
+    ("B_Y", -64.6, "mm", "Trou de la branche du bas, Y (photo : 64,6 mm du moyeu)"),
     ("B_RADIAL", -90.0, "deg", "Direction de la branche du bas"),
-    ("B_TILT", 40.0, "deg", "Pente de la branche du bas (essai sur le volant : 40°)"),
+    ("B_TILT", 30.0, "deg", "ESTIMÉ : pente de la branche du bas (comme la droite) ; vérifier avec TEST_FIT"),
     ("B_DZ", 0.0, "mm", "Profondeur du trou bas (référence)"),
-    ("B_SPOKE_W", 40.0, "mm", "Largeur de la branche du bas au trou (mesurée)"),
-    ("B_TAPER", 4.0, "deg", "Évasement de la branche du bas, par côté (plus large vers le moyeu)"),
-    ("SPOKE_T", 5.0, "mm", "Épaisseur de la branche (mesurée : 5 mm)"),
+    ("B_SPOKE_W", 46.0, "mm", "Largeur de la branche du bas au trou (photo)"),
+    ("B_TAPER", 6.0, "deg", "Évasement de la branche du bas, par côté (plus large vers le moyeu)"),
+    ("SPOKE_T", 5.0, "mm", "Épaisseur de la branche (OMP mesurée : 5 mm ; GT2i non donnée, supposée pareille)"),
     ("SCREW_D", 5.5, "mm", "Passage de la vis M5 dans la patte"),
     ("NUT_AF", 8.4, "mm", "Empreinte d'écrou M5 : sur plats (écrou 8 + jeu)"),
     ("NUT_FLOOR", 3.0, "mm", "Plastique entre la branche et l'écrou"),
