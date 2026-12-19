@@ -14,7 +14,7 @@ Une seule pièce, imprimée telle quelle (une seule face posée sur le plateau),
   (dans l'axe des bras et côté jante) : doigts pour tenir le collier, USB-C (au dos du M5Dial), câble de batterie.
 - Chaque patte se pose sous sa branche, sans paroi, crochet ni téton : la pièce se pose d'un seul geste sur les
   deux branches. Une vis M5 passe
-  par le grand trou (Ø 16, rondelle large Ø 20+ côté conducteur) et la patte ; l'écrou se loge dans une empreinte
+  par le grand trou (Ø 20 sur le GT2i, rondelle M5 x 25 côté conducteur) et la patte ; l'écrou se loge dans une empreinte
   hexagonale au dos.
 
 Repère : X droite, Y haut (vue de face), Z vers le conducteur, origine = centre du moyeu,

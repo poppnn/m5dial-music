@@ -1,12 +1,14 @@
-"""Fusion 360 : caches pour les branches du volant (côté conducteur). Source de hardware/cache_ecrou.stl et
-hardware/cache_factice.stl.
+"""Fusion 360 : rondelles et caches pour les branches du volant GT2i PRO 70 (côté conducteur, trous Ø 20).
+Source de hardware/rondelle_m5x25.stl, hardware/cache_ecrou.stl et hardware/cache_factice.stl.
 
-- Cache d'écrou (x2) : dôme bas, base plate posée sur la face de la branche, emboîté serré sur l'écrou M5
-  (empreinte hexagonale). Avec ou sans rondelle large Ø 20 : sans rondelle, le bas de l'écrou est dans le lamage
-  de la rondelle et l'hexagone le tient plus haut. Vis M5 x 14 : son bout entre dans le trou central.
-  Imprimé base sur le plateau, sans support.
-- Cache factice (x1) : même dôme, plein, avec un téton fendu en 4 qui se clipse dans le grand trou (Ø 16) de la
-  branche de gauche, où rien n'est fixé : les trois branches se ressemblent. Imprimé téton sur le plateau, avec
+- Rondelle M5 x 25 (x2) : Ø 25 x 2 mm, trou Ø 5,5, entre la branche et l'écrou (le trou de Ø 20 de la branche
+  laisserait passer une rondelle M5 x 20). Une rondelle métal M5 x 25 (1,5 à 2 mm) va aussi.
+  Imprimée à plat, sans support.
+- Cache d'écrou (x2) : dôme bas Ø 28,8, base plate posée sur la face de la branche, emboîté serré sur l'écrou M5
+  (empreinte hexagonale), par-dessus la rondelle (lamage Ø 25,6 x 2,3). Vis M5 x 14 : son bout entre dans le
+  trou central. Imprimé base sur le plateau, sans support.
+- Cache factice (x1) : même dôme, même taille, plein, avec un téton fendu en 4 qui se clipse dans le trou (Ø 20) de
+  la branche de gauche, où rien n'est fixé : les trois branches se ressemblent. Imprimé téton sur le plateau, avec
   des supports sous le bord du dôme.
 
 Lancer : Utilitaires > Compléments > Scripts > "+" > dossier CacheEcrou > Exécuter. Crée (ou refait) le
@@ -19,16 +21,17 @@ import adsk.core
 import adsk.fusion
 
 DOC = "Cache ecrou M5"
-R = 12.0           # rayon de la base (couvre la rondelle Ø 20,6 avec 1,7 mm de paroi)
+R = 14.4           # rayon de la base, le même pour les deux caches (couvre la rondelle Ø 25,6 avec 1,6 mm de paroi)
 H = 7.5            # hauteur totale du dôme (bas : juste l'écrou, sa rondelle et 0,5 mm de vis)
 H_SKIRT = 1.5      # bord droit au pied du dôme avant l'arrondi
-WASHER_D = 20.6    # lamage : rondelle large Ø 20 (+ jeu)
-WASHER_T = 1.8     # épaisseur rondelle 1,5 + jeu
+WASHER_D = 25.6    # lamage : rondelle M5 x 25 (+ jeu)
+WASHER_OD, WASHER_ID, WASHER_H = 25.0, 5.5, 2.0  # rondelle imprimée
+WASHER_T = 2.3     # épaisseur rondelle imprimée 2 + jeu
 NUT_AF = 8.1       # écrou M5 = 8,0 sur plats : 8,1 = serré une fois imprimé (8,0 si trop lâche, 8,2 si trop dur)
 NUT_T = 4.2        # écrou M5 = 4 mm
 SCREW_D = 5.6      # bout de la vis M5 qui dépasse de l'écrou
 SCREW_TOP = 6.3    # 1,2 mm de plastique au sommet (vis M5 x 14 : 0,5 mm au-dessus de l'écrou)
-HOLE_D = 16.0      # grand trou de la branche (cache factice)
+HOLE_D = 20.0      # trou de la branche le plus proche du moyeu (cache factice)
 SPOKE_T = 5.0      # épaisseur de la branche
 PEG_WALL, BARB = 1.2, 0.5  # téton du cache factice : paroi des 4 doigts, saillie du crochet sous la branche
 PEG_GAP, PEG_ROOT = 1.0, 3.0  # gorge autour des doigts et profondeur dans le dôme : doigts plus longs, plus souples
@@ -46,7 +49,7 @@ def dome_x(z):
 # Parois minimales (mm) : autour de l'écrou, du bout de vis et du lamage ; doigts du téton assez souples
 assert dome_x(WASHER_T + NUT_T) - NUT_AF / math.sqrt(3) > 1.5
 assert dome_x(SCREW_TOP) - SCREW_D / 2 > 1.5 and H - SCREW_TOP >= 1.2
-assert R - WASHER_D / 2 >= 1.6
+assert round(R - WASHER_D / 2, 6) >= 1.6 and WASHER_T > WASHER_H
 # Doigts imprimés debout : ils plient à travers les couches, le point faible du PLA -> déformation < 1 %.
 # Flèche = ce que le crochet dépasse du trou ; longueur = racine (dans le dôme) -> sommet du crochet.
 PEG_RO = HOLE_D / 2 - 0.2
@@ -111,7 +114,7 @@ def cut(comp, body, curve_fn, z0, h):
 
 
 def build(comp):
-    """Cache d'écrou en (0, 0), cache factice en (30, 0). Renvoie les deux corps."""
+    """Cache d'écrou en (0, 0), cache factice en (35, 0), rondelle en (-35, 0). Renvoie les trois corps."""
     nut = dome(comp, 0, "Cache ecrou M5")
     cut(comp, nut, lambda k: k.sketchCurves.sketchCircles.addByCenterRadius(p3(0, 0), WASHER_D / 20), 0, WASHER_T)
     rh = NUT_AF / math.sqrt(3)
@@ -124,7 +127,7 @@ def build(comp):
     cut(comp, nut, hexagon, 0, WASHER_T + NUT_T)
     cut(comp, nut, lambda k: k.sketchCurves.sketchCircles.addByCenterRadius(p3(0, 0), SCREW_D / 20), 0, SCREW_TOP)
 
-    ox = 30.0
+    ox = 35.0
     fake = dome(comp, ox, "Cache factice")
     ro, ri, zb = PEG_RO, PEG_RO - PEG_WALL, -(SPOKE_T + 0.3)  # crochet 0,3 mm sous la branche
     revolve(comp, ox, [(ri, 0.5), (ro, 0.5), (ro, zb), (ro + BARB, zb), (ro + BARB, zb - 0.7), (ro, zb - 1.4), (ri, zb - 1.4)],
@@ -143,7 +146,10 @@ def build(comp):
                 k.sketchCurves.sketchLines.addByTwoPoints(pts[j], pts[(j + 1) % 4])
 
     cut(comp, fake, slots, zb - 2, -zb + 2 + PEG_ROOT)
-    return nut, fake
+    washer = revolve(comp, -35.0, [(WASHER_ID / 2, 0), (WASHER_OD / 2, 0), (WASHER_OD / 2, WASHER_H), (WASHER_ID / 2, WASHER_H)],
+                     adsk.fusion.FeatureOperations.NewBodyFeatureOperation).bodies.item(0)
+    washer.name = "Rondelle M5x25"
+    return nut, fake, washer
 
 
 def make(app):
@@ -163,9 +169,10 @@ def run(context):
     try:
         app = adsk.core.Application.get()
         ui = app.userInterface
-        _, (nut, fake) = make(app)
+        _, (nut, fake, washer) = make(app)
         ui.messageBox(f"{DOC} : cache d'écrou {nut.physicalProperties.volume:.2f} cm3 (x2), "
-                      f"cache factice {fake.physicalProperties.volume:.2f} cm3 (x1).")
+                      f"cache factice {fake.physicalProperties.volume:.2f} cm3 (x1), "
+                      f"rondelle {washer.physicalProperties.volume:.2f} cm3 (x2).")
     except Exception:
         if ui:
             ui.messageBox("Erreur :\n" + traceback.format_exc())

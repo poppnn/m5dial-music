@@ -194,7 +194,7 @@ the screen never freezes.
 Made for the **GT2i PRO 70** steering wheel, reference **MR-VOL003-NN-70** (suede, black), **Ø 350 mm, 70 mm dish**,
 3 spokes, 6 × 70 mm bolt circle: [gt2i.com](https://www.gt2i.com/fr/volants/73555-volant-gt2i-pro-70-peau-retournee-noirnoir-70mm-3661768522202.html).
 The M5Dial sits between the **bottom spoke and the right spoke**, held by one M5 screw in each spoke's hole nearest
-the hub (Ø ~20). Other wheels: edit the dimensions in the Fusion 360 script (below); the earlier OMP Corsica
+the hub (Ø 20). Other wheels: edit the dimensions in the Fusion 360 script (below); the earlier OMP Corsica
 (95 mm dish) values are in its comments.
 
 The print files will also be on **MakerWorld** (link coming).
@@ -213,6 +213,7 @@ The print files will also be on **MakerWorld** (link coming).
 | [`bouchon_cartouche_16350.stl`](hardware/bouchon_cartouche_16350.stl) | 1 per battery | end plate on the bed (plug and cover up) | none |
 | [`chargeur_cartouche_16350.stl`](hardware/chargeur_cartouche_16350.stl) | optional | charging dock, base plate down (as exported) | none |
 | [`couvercle_chargeur_16350.stl`](hardware/couvercle_chargeur_16350.stl) | with the dock | **upside down** (plate on the bed, lip up) | none |
+| [`rondelle_m5x25.stl`](hardware/rondelle_m5x25.stl) | 2 | flat (as exported) | none |
 | [`cache_ecrou.stl`](hardware/cache_ecrou.stl) | 2 | flat base | none |
 | [`cache_factice.stl`](hardware/cache_factice.stl) | 1 | peg on the bed | under the dome rim |
 | [`support_volant_test.stl`](hardware/support_volant_test.stl) | optional | flat underside | none |
@@ -234,7 +235,7 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   "188 %" display on top, red + / black - battery wires), 2 more male Dupont jumper ends and 3 M1.4 × 4-5 mm
   self-tapping screws. It charges the same
   cell it came with. **Make sure it can't heat**: unsolder the puff sensor (or its heater wires) before use.
-- Per spoke (bottom and right): **M5 × 14 hex screw**, **fender washer M5 × 25** (the spoke hole is ~Ø 20: an M5 × 20 washer may drop into it), **M5 nut**.
+- Per spoke (bottom and right): **M5 × 14 hex screw**, **M5 × 25 washer** (printed `rondelle_m5x25.stl` or metal; the spoke hole is Ø 20, an M5 × 20 washer drops into it), **M5 nut**.
 
 ### Assembly
 
@@ -268,7 +269,7 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
 5. Fit the mount behind the bottom and right spokes, one screw per spoke through the hole nearest the hub with the Ø 25
    washer, nut and screw head on either side (the hex pocket at the back of the pad holds a nut or a screw head),
    then press a **nut cap** onto each nut on the driver side, and clip the **dummy cap** into the left spoke's
-   hole (nothing is fixed there; the three spokes look alike). The dummy cap is still sized for the OMP Ø 16 hole.
+   hole (nothing is fixed there; the three spokes look alike).
 6. Before driving: turn the wheel lock to lock and check that nothing touches the stalks.
 
 ### Design notes
@@ -323,9 +324,10 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   the edge**, through a 9.2 mm notch and a tab slot (`TAB_IN`, `TAB_OFF`, `DISP` if your board differs); two stops
   behind the board take the plug's push, the wires join behind it; the push-on lid has a tongue that fills the slot
   above the tab and holds it down.
-- **Nut caps**: low dome Ø 24 × 7.5 mm pushed onto the nut (hex socket 8.1 mm across flats), with or without the
-  washer underneath; an M5 × 14 screw ends inside it. **Dummy cap**: same dome with a peg split into 4 fingers that
-  clips into the Ø 16 hole (hook 0.3 mm under the 5 mm spoke). Source
+- **Washers**: Ø 25 × 2 mm, Ø 5.5 hole, between the spoke and the nut. **Nut caps**: low dome Ø 28.8 × 7.5 mm
+  pushed onto the nut (hex socket 8.1 mm across flats) over the washer (recess Ø 25.6 × 2.3); an M5 × 14 screw ends
+  inside it. **Dummy cap**: the same dome, same size, with a peg split into 4 fingers that clips into the Ø 20 hole
+  (hook 0.3 mm under the 5 mm spoke). Source
   [`hardware/fusion/CacheEcrou`](hardware/fusion/CacheEcrou): `NUT_AF` 8.0 if too loose, 8.2 if too tight.
 - **Source model**: Fusion 360 script [`hardware/fusion/SupportVolant`](hardware/fusion/SupportVolant). Utilities ›
   Add-Ins › Scripts › "+" › pick the folder › Run. Dimensions are user parameters (Modify › Change Parameters);
