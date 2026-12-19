@@ -235,7 +235,7 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   "188 %" display on top, red + / black - battery wires), 2 more male Dupont jumper ends and 3 M1.4 × 4-5 mm
   self-tapping screws. It charges the same
   cell it came with. **Make sure it can't heat**: unsolder the puff sensor (or its heater wires) before use.
-- Per spoke (bottom and right): **M5 × 14 hex screw**, **M5 × 25 washer** (printed `rondelle_m5x25.stl` or metal; the spoke hole is Ø 20, an M5 × 20 washer drops into it), **M5 nut**.
+- Per spoke (bottom and right): **M5 × 16 hex screw**, **M5 × 25 washer** (printed `rondelle_m5x25.stl` or metal; the spoke hole is Ø 20, an M5 × 20 washer drops into it) with a 1 mm **M5 × 20 washer** on top, **M5 nut**.
 
 ### Assembly
 
@@ -324,9 +324,9 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   the edge**, through a 9.2 mm notch and a tab slot (`TAB_IN`, `TAB_OFF`, `DISP` if your board differs); two stops
   behind the board take the plug's push, the wires join behind it; the push-on lid has a tongue that fills the slot
   above the tab and holds it down.
-- **Washers**: Ø 25 × 2 mm, Ø 5.5 hole, between the spoke and the nut. **Nut caps**: low dome Ø 28.8 × 7.5 mm
-  pushed onto the nut (hex socket 8.1 mm across flats) over the washer (recess Ø 25.6 × 2.3); an M5 × 14 screw ends
-  inside it. **Dummy cap**: the same dome, same size, with a peg split into 4 fingers that clips into the Ø 20 hole
+- **Washers**: Ø 25 × 2 mm, Ø 5.5 hole, against the spoke, then a 1 mm metal M5 × 20 washer and the nut.
+  **Nut caps**: low dome Ø 28.8 × 10 mm pushed onto the nut (hex socket 8.1 mm across flats) over both washers
+  (recess Ø 25.6 × 3.3); an M5 × 16 screw ends inside it. **Dummy cap**: the same dome, same size, with a peg split into 4 fingers that clips into the Ø 20 hole
   (hook 0.3 mm under the 5 mm spoke). Source
   [`hardware/fusion/CacheEcrou`](hardware/fusion/CacheEcrou): `NUT_AF` 8.0 if too loose, 8.2 if too tight.
 - **Source model**: Fusion 360 script [`hardware/fusion/SupportVolant`](hardware/fusion/SupportVolant). Utilities ›
