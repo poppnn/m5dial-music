@@ -16,7 +16,7 @@
  *   Bouton central          : play/pause (LED : on/off, Minuteur : départ/pause) ; tap : idem, sauf Musique
  *   Bouton central 0,6 s    : LED : molette = luminosité <-> teinte
  *   Bouton central 2 s      : extinction (sur batterie)
- *   Swipe gauche / droite   : piste suivante / précédente (LED : couleur, Chrono : remise à zéro)
+ *   Swipe gauche / droite   : piste suivante / précédente (LED : couleur, Minuteur : remise à la durée)
  */
 #include <M5Dial.h>
 #include <algorithm>
@@ -174,6 +174,7 @@ void setup() {
   otaSelfTest();
   webuiSelfTest();
   timerSelfTest();
+  lightsSelfTest();
   sceneSelfTest();
   assert(stamp(0) == 1 && stamp(1000) == 1000 && 1000 - stamp(1000) == 0);  // jamais dans le futur
   { Spring s; for (int i = 0; i < 30; i++) s.step(1, 1 / 30.f, 900, 60); assert(fabsf(s.x - 1) < 0.01f); }  // 30 images/s : stable
@@ -209,25 +210,38 @@ void loop() {
   goveeService(page == PAGE_LED || sceneWants() == 1);
   lightsService(page == PAGE_LIGHTS || sceneWants() == 2);
 
+  // Minuteur qui sonne : le geste qui le coupe ne fait rien d'autre (ni pause, ni LED, ni mode de phares envoyé),
+  // jusqu'au relâcher ; molette : encore 500 ms. Un appel garde ses gestes.
+  static uint32_t quietAt = 0;
+  bool ring = timerRinging();
+  if (ring) quietAt = stamp(millis());
   // Encodeur (accumule les impulsions jusqu'à un cran complet)
   int detents = encoderDetents(settings.encSteps);
   std::string caller;
   bool call = !bootShown && ancsCall(caller);
-  if (!bootShown && !call && detents) { PAGES[page]->wheel(detents); haptic(detents); }  // démarrage, appel : molette ignorée
+  bool quiet = quietAt && millis() - quietAt < 500;
+  if (!quiet) quietAt = 0;
+  if (!bootShown && !call && !quiet && detents) { PAGES[page]->wheel(detents); haptic(detents); }  // démarrage, appel : molette ignorée
   if (detents) dirty = true;  // image tout de suite : sinon jusqu'à 250 ms d'attente au repos
   if (volPing) { volPing = false; musicVolumePing(); dirty = true; }
 
   auto t = M5Dial.Touch.getDetail();
   uint32_t now = millis();
   if (detents || M5Dial.BtnA.isPressed() || t.isPressed()) lastInput = lastGesture = now;  // réveille l'écran atténué
+  static bool swallowTouch = false;
+  if (ring && !call && t.isPressed()) swallowTouch = true;
+  bool touching = t.isPressed();
+  if (swallowTouch) t.state = m5::touch_state_t::none;
+  if (!touching) swallowTouch = false;
 
   // Aucun appareil connecté (ni geste) pendant settings.sleepAfterMin : extinction (0 = jamais)
   static uint32_t lastActive = 0;
   if (linkMode != LINK_NONE || lastInput == now || timerActive()) lastActive = now;  // minuteur : pas d'extinction
   if (settings.sleepAfterMin && now - lastActive > settings.sleepAfterMin * 60000UL) shutdown("Sleeping...");
 
-  // Bouton déjà utilisé (refus d'appel) : ignoré jusqu'à ce qu'il soit relâché, sinon le relâcher ferait un clic.
+  // Bouton déjà utilisé (refus d'appel, sonnerie coupée) : ignoré jusqu'à ce qu'il soit relâché, sinon le relâcher ferait un clic.
   static bool swallowBtn = false, longDone = false;  // longDone : appui long court déjà traité, pas de clic au relâcher
+  if (ring && !call && M5Dial.BtnA.isPressed()) swallowBtn = true;
   bool btnClick = M5Dial.BtnA.wasClicked() && !swallowBtn && !longDone;
   bool btnHold = M5Dial.BtnA.wasHold() && !swallowBtn;
   if (M5Dial.BtnA.isReleased()) swallowBtn = longDone = false;
@@ -281,7 +295,7 @@ void loop() {
   }
   if (titleChanged) {  // piste changée depuis l'iPhone : le nouveau titre entre par la droite
     titleChanged = false;
-    if (!slideDir) startSlide(-1, true);
+    if (!slideDir && page == PAGE_MUSIC) startSlide(-1, true);  // ailleurs, c'est le mode ou la couleur qui glisserait
   }
 
   // ~60 FPS max pendant une animation, 4 Hz au repos (économie de batterie)

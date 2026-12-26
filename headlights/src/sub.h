@@ -17,7 +17,10 @@ struct Sub {
   std::vector<int32_t> t;   // durées (µs)
 };
 
-#define SUB_MAX_PULSES 30000  // ~120 Ko de RAM au plus (une capture RAW de quelques secondes)
+// Ce qui tient en RAM avec le Bluetooth et le Wi-Fi : le texte (60 Ko) et les durées (32 Ko, 48 pendant que la liste
+// grandit). Une capture RAW d'environ 2 s ; une télécommande répète son code bien plus vite.
+#define SUB_MAX_PULSES 8192
+#define SUB_MAX_BYTES  60000
 
 // Bandes du CC1101 (MHz) : 300-348, 387-464, 779-928.
 inline bool subFreqOk(uint32_t f) {
@@ -72,7 +75,7 @@ inline std::string subParse(const char* txt, Sub& s) {
         long d = strtol(p, &e, 10);
         if (e == p) break;
         if (d == 0 || labs(d) > 1000000) return "bad RAW_Data value";
-        if (s.t.size() >= SUB_MAX_PULSES) return "RAW capture too long";
+        if (s.t.size() >= SUB_MAX_PULSES) return "RAW capture too long: record about 2 seconds";
         s.t.push_back((int32_t)d);
       }
     }

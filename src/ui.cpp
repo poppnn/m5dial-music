@@ -207,7 +207,7 @@ void uiPill(int x, int y, int w, int h, uint16_t fill, uint16_t stroke) {
 }
 
 void uiChip(int y, const char* text, uint16_t dot, uint16_t color) {
-  std::string t = uiUpper(text);
+  std::string t = uiFit(uiUpper(text), 2 * textSpace(y, 10, 118) - (dot ? 16 : 4), F_CAPTION);  // écran rond
   int tw = uiWidth(t, F_CAPTION), w = tw + 23 + (dot ? 12 : 0), x = 120 - w / 2;
   uiPill(x, y - 12, w, 24, UI_SURFACE1, UI_HAIRLINE);
   if (dot) uiDisc(x + 15, y, 3.5f, solid(dot));
@@ -230,9 +230,9 @@ static bool vlwActive = false;
 
 void uiInit() {
   const uint8_t* data[F_COUNT] = {FONT_CAPTION, FONT_MICRO, FONT_SMALL, FONT_BODY, FONT_STRONG,
-                                  FONT_TITLE, FONT_FIGURE, FONT_DISPLAY, FONT_DISPLAY_XL};
+                                  FONT_TITLE, FONT_DISPLAY, FONT_DISPLAY_XL};
   const uint32_t size[F_COUNT] = {sizeof(FONT_CAPTION), sizeof(FONT_MICRO), sizeof(FONT_SMALL), sizeof(FONT_BODY),
-                                  sizeof(FONT_STRONG), sizeof(FONT_TITLE), sizeof(FONT_FIGURE), sizeof(FONT_DISPLAY),
+                                  sizeof(FONT_STRONG), sizeof(FONT_TITLE), sizeof(FONT_DISPLAY),
                                   sizeof(FONT_DISPLAY_XL)};
   for (int i = 0; i < F_COUNT; i++) {
     fontData[i].set(data[i], size[i]);

@@ -110,14 +110,15 @@ async function save(extra){try{await post("/config",JSON.stringify({...gather(),
 $("save").onclick=$("save2").onclick=$("save4").onclick=$("save5").onclick=()=>save({});
 $("save3").onclick=()=>{const w={wifiSsid:$("ssid").value};if($("pass").value)w.wifiPass=$("pass").value;save(w).then(()=>$("pass").value="")};
 $("exp").onclick=()=>{const c={...cfg};for(const k of["accents","ledColors","opts","devices","pages","relayModes"])delete c[k];
+ delete c.wifiSsid;  // sans son mot de passe (jamais envoyé à la page), il ne servirait à rien dans le fichier
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,1)],{type:"application/json"}));a.download="m5dial-config.json";a.click()};
 $("impb").onclick=()=>$("imp").click();
-$("imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const c=JSON.parse(await f.text());delete c.firmware;
+$("imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const c=JSON.parse(await f.text());delete c.firmware;if(!c.wifiPass)delete c.wifiSsid;
  await post("/config",JSON.stringify(c),"application/json");msg("Imported.")}catch(err){msg("Import refused: "+err.message)}};
 // Mise à jour : /ota/check lit la version publiée, /ota/install la lance, /ota/status relaie l'écran du M5Dial
 $("otaCheck").onclick=async()=>{$("otaCheck").disabled=true;$("otaGo").hidden=true;$("otaInfo").textContent="Checking...";
- try{const j=await post("/ota/check"),same=j.latest==j.current;$("otaGo").hidden=same;
-  $("otaInfo").textContent=same?"Up to date: v"+j.current:"v"+j.latest+" available (installed: v"+j.current+")."}
+ try{const j=await post("/ota/check"),same=j.latest==j.current;$("otaGo").hidden=same&&!j.relay;
+  $("otaInfo").textContent=same?(j.relay?"New firmware for the headlights relay (M5Dial up to date: v"+j.current+").":"Up to date: v"+j.current):"v"+j.latest+" available (installed: v"+j.current+")."}
  catch(e){$("otaInfo").textContent="Check failed: "+e.message}finally{$("otaCheck").disabled=false}};
 $("otaGo").onclick=async()=>{if(!confirm("Install the update? The M5Dial restarts at the end, settings are kept."))return;
  $("otaGo").hidden=true;$("otaCheck").disabled=$("done").disabled=true;

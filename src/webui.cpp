@@ -1,5 +1,6 @@
 // Web UI servie par le M5Dial sur le partage de connexion (voir webui.h). Serveur HTTP simple (port 80, sans mot de
-// passe : seuls les appareils déjà sur TON partage de connexion la voient), une requête à la fois.
+// passe : seuls les appareils déjà sur TON partage de connexion la voient, et seule sa propre page peut la commander),
+// une requête à la fois.
 #include <M5Dial.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -52,6 +53,7 @@ std::string configJson() {
   for (int i = 0; i < PAGE_COUNT; i++) o += (i ? "," : "") + jsonStr(PAGE_NAMES[i]);
   o += "],\"wifiSsid\":" + jsonStr(wifiLoad(ssid, pass) ? ssid : "") + ",\"accents\":[";
   for (int i = 0; i < ACCENT_COUNT; i++) o += (i ? "," : "") + jsonStr(ACCENT_NAMES[i]);
+  o += "]";
   for (int i = 0; i < SCENE_COUNT; i++) o += ",\"sc" + std::to_string(i) + "\":" + jsonStr(sceneText(scenes[i]));
   o += ",\"relayModes\":[";  // noms gardés depuis la dernière connexion au relais ("" = emplacement vide)
   for (int i = 0; i < LIGHT_MODES; i++) o += (i ? "," : "") + jsonStr(lightsName(i));
@@ -114,8 +116,8 @@ std::string configApply(const std::string& js) {
   }
   std::string ssid, pass, oldSsid, oldPass;
   bool hasOld = wifiLoad(oldSsid, oldPass), setWifi = gbField(js, "wifiSsid", ssid) && !ssid.empty();
-  if (setWifi) {  // mot de passe absent : celui déjà enregistré s'il s'agit du même réseau
-    pass = gbField(js, "wifiPass", t) ? t : (hasOld && ssid == oldSsid ? oldPass : "");
+  if (setWifi) {  // mot de passe absent ("unchanged" dans la page) : celui déjà enregistré, même si le nom change
+    pass = gbField(js, "wifiPass", t) ? t : oldPass;
     if (ssid.size() > 32 || pass.size() > 63) err = err.empty() ? "wifi" : err;
   }
   if (!err.empty()) return err;
@@ -137,11 +139,19 @@ std::string configApply(const std::string& js) {
 static WebServer* server = nullptr;
 static uint32_t lastReq = 0;
 static std::string otaVer;        // version publiée, lue par /ota/check
+static bool otaRelay = false;     // seul le firmware du relais phares est nouveau
 static bool otaWanted = false, otaBusy = false;
 
 static void sendJson(int code, const std::string& body) {
   lastReq = millis();
   server->send(code, "application/json", body.c_str());
+}
+
+// Un autre site ouvert dans le navigateur du téléphone peut lui aussi joindre cette adresse. Host : bien notre adresse
+// (pas un nom de domaine qui pointe ici) ; Origin, envoyé avec chaque POST : bien notre page.
+static bool fromOurPage() {
+  String ip = WiFi.localIP().toString(), origin = server->header("Origin");
+  return server->hostHeader() == ip && (origin.isEmpty() || origin == "http://" + ip);
 }
 
 void webuiRun() {
@@ -153,34 +163,44 @@ void webuiRun() {
   wifiSession("Web UI");
   WebServer web(80);
   server = &web;
-  web.on("/", HTTP_GET, [] { lastReq = millis(); server->send_P(200, "text/html", WEBUI_PAGE); });
-  web.on("/config", HTTP_GET, [] { sendJson(200, configJson()); });
-  web.on("/config", HTTP_POST, [] {
+  static const char* headers[] = {"Origin"};
+  web.collectHeaders(headers, 1);
+  auto on = [&](const char* path, HTTPMethod method, void (*handler)()) {
+    web.on(path, method, [handler] {
+      if (fromOurPage()) handler();
+      else server->send(403, "application/json", "{\"error\":\"other site\"}");
+    });
+  };
+  on("/", HTTP_GET, [] { lastReq = millis(); server->send_P(200, "text/html", WEBUI_PAGE); });
+  on("/config", HTTP_GET, [] { sendJson(200, configJson()); });
+  on("/config", HTTP_POST, [] {
     std::string err = configApply(server->arg("plain").c_str());
     sendJson(err.empty() ? 200 : 400, err.empty() ? configJson() : "{\"error\":" + jsonStr(err) + "}");
   });
-  web.on("/forget", HTTP_POST, [] {
+  on("/forget", HTTP_POST, [] {
     std::string id = server->arg("id").c_str();
     for (size_t i = 0; i < devs.size(); i++)
       if (devs[i].id == id) { bondForgetLater(id); devs.erase(devs.begin() + i); return sendJson(200, configJson()); }
     sendJson(404, "{\"error\":\"device\"}");
   });
   // Mise à jour : vérifier (version publiée), puis installer ; l'écran du M5Dial est relayé par /ota/status.
-  web.on("/ota/check", HTTP_POST, [] {
+  on("/ota/check", HTTP_POST, [] {
     // Pendant une installation (page rechargée) : 2e connexion TLS à côté du téléchargement (pas de PSRAM), et ce
     // serveur rappelé depuis l'un de ses propres gestionnaires par l'attente entre deux essais.
     if (otaBusy) return sendJson(409, "{\"error\":\"updating\"}");
     std::string err = otaLatest(otaVer);
     if (!err.empty()) { otaVer.clear(); return sendJson(502, "{\"error\":" + jsonStr(err) + "}"); }
-    sendJson(200, "{\"current\":" + jsonStr(FW_VERSION) + ",\"latest\":" + jsonStr(otaVer) + "}");
+    otaRelay = otaVer == FW_VERSION && otaRelayNew();
+    sendJson(200, "{\"current\":" + jsonStr(FW_VERSION) + ",\"latest\":" + jsonStr(otaVer) + ",\"relay\":" +
+                      (otaRelay ? "true}" : "false}"));
   });
-  web.on("/ota/install", HTTP_POST, [] {
-    if (otaVer.empty() || otaVer == FW_VERSION) return sendJson(409, "{\"error\":\"check first\"}");
+  on("/ota/install", HTTP_POST, [] {
+    if (otaVer.empty() || (otaVer == FW_VERSION && !otaRelay)) return sendJson(409, "{\"error\":\"check first\"}");
     otaWanted = true;  // lancée par la boucle, une fois cette réponse envoyée
     sendJson(200, "{}");
   });
-  web.on("/ota/status", HTTP_GET, [] { sendJson(200, otaStatusJson()); });
-  web.on("/exit", HTTP_POST, [] {
+  on("/ota/status", HTTP_GET, [] { sendJson(200, otaStatusJson()); });
+  on("/exit", HTTP_POST, [] {
     if (otaBusy) return sendJson(409, "{\"error\":\"updating\"}");
     sendJson(200, "{}");
     delay(300);
@@ -209,7 +229,28 @@ void webuiRun() {
   }
 }
 
+// Accolades et crochets bien appariés : un "]" oublié rendait toute la configuration illisible pour la page.
+static bool jsonBalanced(const std::string& s) {
+  std::string open;
+  bool quoted = false;
+  for (size_t i = 0; i < s.size(); i++) {
+    char c = s[i];
+    if (quoted) {
+      if (c == '\\') i++;
+      else if (c == '"') quoted = false;
+    } else if (c == '"') quoted = true;
+    else if (c == '{' || c == '[') open += c;
+    else if (c == '}' || c == ']') {
+      if (open.empty() || open.back() != (c == '}' ? '{' : '[')) return false;
+      open.pop_back();
+    }
+  }
+  return open.empty() && !quoted;
+}
+
 void webuiSelfTest() {
+  assert(!jsonBalanced("{\"a\":[1,\"b\":2}") && jsonBalanced("{\"a\":[1],\"b\":\"]\\\"\"}"));
+  assert(jsonBalanced(configJson()));
   assert(jsonStr("a\"b\\c\n") == "\"a\\\"b\\\\c\\u000a\"");
   Settings keep = settings;
   std::string err;

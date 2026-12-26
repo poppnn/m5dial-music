@@ -61,7 +61,7 @@ struct LedState { uint8_t color; uint16_t hue; bool custom; uint8_t bri; };
 LedState ledStateLoad();
 void ledStateSave(const LedState& s);
 
-// Partage de connexion pour la mise à jour OTA (envoyé depuis le web flasher). false si aucun.
+// Partage de connexion pour la mise à jour OTA (choisi à la molette ou dans la Web UI). false si aucun.
 bool wifiLoad(std::string& ssid, std::string& pass);
 void wifiSave(const char* ssid, const char* pass);
 

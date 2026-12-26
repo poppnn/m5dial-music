@@ -1,4 +1,4 @@
-// Relais phares (ESP32-C3 SuperMini + CC1101). Le M5Dial (firmware "iPhone + phares") s'y connecte en Bluetooth et
+// Relais phares (ESP32-C3 SuperMini + CC1101). Le M5Dial (page Phares, tous les firmwares) s'y connecte en Bluetooth et
 // écrit le mode choisi (0..7) ; le C3 émet le fichier .sub du Flipper Zero de ce mode, comme la télécommande d'origine.
 // Bouton BOOT : Wi-Fi "M5Dial Phares" (http://192.168.4.1) pour envoyer jusqu'à 8 fichiers, les nommer et les essayer ;
 // encore un appui (ou 10 min après le départ du téléphone) : Wi-Fi coupé. LED bleue : allumée pendant le Wi-Fi, éteinte à l'émission.
@@ -43,7 +43,7 @@
 #define KEY_UUID   "6a3e0006-1f5b-4c4e-9a63-0e1c5d2b7f10"
 
 #ifndef FW_VERSION
-#define FW_VERSION "dev"  // le CI injecte la même version que celle du M5Dial
+#define FW_VERSION "dev"  // le CI injecte "r<nombre de commits de headlights/>"
 #endif
 
 static Preferences prefs;
@@ -57,31 +57,42 @@ static bool radioOk = false;
 static volatile uint32_t rebootAt = 0;  // mise à jour installée : redémarrage dans loop()
 static String peer, key;                 // M5Dial accepté et sa clé (Preferences "peer", "key")
 static volatile uint16_t trusted = BLE_HS_CONN_HANDLE_NONE;  // lien qui a donné la bonne clé
+static volatile bool bleOta = false;  // la mise à jour en cours vient du M5Dial (sinon : de la Web UI, à ne pas couper)
 
 static bool isTrusted(NimBLEConnInfo& i) { return i.isEncrypted() && i.getConnHandle() == trusted; }
 
 static String path(int i) { return "/" + String(i) + ".sub"; }
 static String slotName(int i) { return prefs.getString(("n" + String(i)).c_str(), "Mode " + String(i + 1)); }
 
-static void publishNames() {
-  String s;
-  for (int i = 0; i < SLOTS; i++) s += (i ? "\n" : "") + (LittleFS.exists(path(i)) ? slotName(i) : String());
-  if (namesChr) { namesChr->setValue(s.c_str()); namesChr->notify(); }
+// Lit et vérifie un fichier .sub. "" si bon.
+static std::string load(const String& file, Sub& s) {
+  File f = LittleFS.open(file);
+  if (!f) return "empty";
+  size_t n = f.size();
+  String txt = f.readString();
+  if (txt.length() != n) return "not enough memory";  // String s'arrête sans erreur (64 Ko, ou mémoire pleine)
+  try {
+    return subParse(txt.c_str(), s);
+  } catch (const std::bad_alloc&) {
+    s = Sub();
+    return "not enough memory";
+  }
 }
 
-// Lit et vérifie le fichier d'un emplacement. "" si bon.
-static std::string load(int i, Sub& s) {
-  File f = LittleFS.open(path(i));
-  if (!f) return "empty";
-  String txt = f.readString();
-  return subParse(txt.c_str(), s);
+// Seulement les modes que le relais peut vraiment émettre (radio présente, fichier lisible) : pour les autres, le M5Dial
+// afficherait "Sent" pour rien.
+static void publishNames() {
+  String s;
+  Sub sub;
+  for (int i = 0; i < SLOTS; i++) s += (i ? "\n" : "") + (radioOk && load(path(i), sub).empty() ? slotName(i) : String());
+  if (namesChr) { namesChr->setValue(s.c_str()); namesChr->notify(); }
 }
 
 // Émet les durées sur GDO0. Longs silences (> 3 ms) : la tâche rend la main (Bluetooth, chien de garde) puis
 // reprend à l'heure ; le reste est attendu en boucle, sur l'horloge µs (pas de dérive cumulée).
 static bool transmit(int i) {
   Sub s;
-  if (!radioOk || !load(i, s).empty()) return false;
+  if (!radioOk || !load(path(i), s).empty()) return false;
   digitalWrite(PIN_LED, HIGH);
   ELECHOUSE_cc1101.setModulation(s.fsk ? 0 : 2);  // 0 = 2-FSK, 2 = ASK / OOK
   if (s.fsk) ELECHOUSE_cc1101.setDeviation(s.devKhz);
@@ -106,8 +117,10 @@ class ServerCB : public NimBLEServerCallbacks {
     if (!peer.isEmpty() && peer != info.getAddress().toString().c_str()) srv->disconnect(info.getConnHandle());
   }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int) override {
-    if (info.getConnHandle() == trusted) trusted = BLE_HS_CONN_HANDLE_NONE;
-    if (Update.isRunning()) Update.abort();  // envoi coupé : l'ancien firmware reste
+    if (info.getConnHandle() != trusted) return;
+    trusted = BLE_HS_CONN_HANDLE_NONE;
+    if (bleOta) Update.abort();  // envoi coupé : l'ancien firmware reste
+    bleOta = false;
   }
 };
 
@@ -139,17 +152,18 @@ class OtaCB : public NimBLECharacteristicCallbacks {
     if (v.empty() || !isTrusted(info)) return;
     const uint8_t* d = (const uint8_t*)v.data();
     if (v[0] == 'B' && v.size() == 5) {
-      if (Update.isRunning()) Update.abort();
+      if (bleOta) Update.abort();
       uint32_t size = d[1] | d[2] << 8 | d[3] << 16 | (uint32_t)d[4] << 24;
-      err = Update.begin(size) ? "" : Update.errorString();
+      err = Update.isRunning() ? "busy" : Update.begin(size) ? "" : Update.errorString();
+      bleOta = err.empty();
     } else if (v[0] == 'D') {
-      if (err.empty() && Update.write((uint8_t*)d + 1, v.size() - 1) != v.size() - 1) err = Update.errorString();
+      if (bleOta && Update.write((uint8_t*)d + 1, v.size() - 1) != v.size() - 1) err = Update.errorString();
     } else if (v[0] == 'E') {
-      if (err.empty() && !Update.end()) err = Update.errorString();  // image vérifiée (taille annoncée, SHA-256)
-      if (err.empty()) rebootAt = millis() + 1000;                    // le M5Dial lit "ok" avant
+      if (bleOta && !Update.end()) err = Update.errorString();  // image vérifiée (taille annoncée, SHA-256)
+      if (bleOta && err.empty()) { rebootAt = millis() + 1000; bleOta = false; }  // le M5Dial lit "ok" avant
     }
     c->setValue(rebootAt ? "ok" : err.c_str());
-    if (!err.empty() && Update.isRunning()) Update.abort();
+    if (!err.empty() && bleOta) { Update.abort(); bleOta = false; }
   }
 };
 
@@ -204,7 +218,7 @@ static void sendState() {
              ",\"slots\":[";
   for (int i = 0; i < SLOTS; i++) {
     Sub s;
-    std::string err = load(i, s);
+    std::string err = load(path(i), s);
     String info = err.empty() ? String(s.freq / 1e6, 2) + " MHz, " + (s.fsk ? "FSK" : "AM") + ", " + s.protocol.c_str() +
                                 ", " + String(s.t.size()) + " pulses"
                               : String(err.c_str());
@@ -225,8 +239,8 @@ static void onUpload() {  // reçu dans /tmp.sub, gardé seulement s'il se lit
     upFile = LittleFS.open("/tmp.sub", "w");
     if (!upFile) upErr = "storage";
   } else if (u.status == UPLOAD_FILE_WRITE) {
-    if (upFile && upFile.size() + u.currentSize > 200000) upErr = "file too big";
-    else if (upFile && upFile.write(u.buf, u.currentSize) != u.currentSize) upErr = "storage full";
+    if (upFile && u.totalSize + u.currentSize > SUB_MAX_BYTES) upErr = "file too big: record about 2 seconds";
+    else if (upFile && upErr.isEmpty() && upFile.write(u.buf, u.currentSize) != u.currentSize) upErr = "storage full";
   } else if (u.status == UPLOAD_FILE_END || u.status == UPLOAD_FILE_ABORTED) {
     if (upFile) upFile.close();
     if (u.status == UPLOAD_FILE_ABORTED) upErr = "aborted";
@@ -236,11 +250,8 @@ static void onUpload() {  // reçu dans /tmp.sub, gardé seulement s'il se lit
 static void uploadDone() {
   int i = slotArg();
   if (upErr.isEmpty()) {
-    File f = LittleFS.open("/tmp.sub");
-    String txt = f ? f.readString() : String();
-    if (f) f.close();
     Sub s;
-    upErr = subParse(txt.c_str(), s).c_str();
+    upErr = load("/tmp.sub", s).c_str();
   }
   if (!upErr.isEmpty()) {
     LittleFS.remove("/tmp.sub");
@@ -262,7 +273,7 @@ static void uploadDone() {
 static void onFwUpload() {
   HTTPUpload& u = web.upload();
   if (u.status == UPLOAD_FILE_START) {
-    upErr = Update.begin(UPDATE_SIZE_UNKNOWN) ? "" : Update.errorString();
+    upErr = bleOta ? "the M5Dial is updating the relay" : Update.begin(UPDATE_SIZE_UNKNOWN) ? "" : Update.errorString();
   } else if (u.status == UPLOAD_FILE_WRITE) {
     if (upErr.isEmpty() && Update.write(u.buf, u.currentSize) != u.currentSize) upErr = Update.errorString();
   } else if (u.status == UPLOAD_FILE_END) {
@@ -270,7 +281,7 @@ static void onFwUpload() {
   } else if (u.status == UPLOAD_FILE_ABORTED) {
     upErr = "aborted";
   }
-  if (!upErr.isEmpty() && Update.isRunning()) Update.abort();
+  if (!upErr.isEmpty() && !bleOta && Update.isRunning()) Update.abort();
 }
 
 // Déclarées une fois : web.stop() ne les retire pas (redéclarées à chaque appui sur BOOT, elles s'accumulaient)

@@ -127,6 +127,7 @@ static void wheel(int detents) {
     ledCustom = ledOn = true;
     goveeColorChanged();
   } else {
+    if (!ledOn) goveePower(true);  // une luminosité rallume la barre : l'écran doit le dire (comme la teinte)
     ledBri = constrain(ledBri + detents * 5, 5, 100);  // 5 % par cran
     goveeChanged();
   }

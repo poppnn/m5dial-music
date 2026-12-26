@@ -2,7 +2,7 @@
 #pragma once
 
 #ifndef FW_VERSION
-#define FW_VERSION "dev"  // le CI injecte la version (tag v*, sinon 1.<nombre de commits>.0)
+#define FW_VERSION "dev"  // le CI injecte la version (tag v*, + commits du firmware depuis)
 #endif
 
 // Un firmware par plateforme (choisi dans le flasheur web) : seul ce qui sert est lancé.

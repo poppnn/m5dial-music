@@ -31,7 +31,6 @@ NAME = "Support M5Dial"
 
 # (nom, valeur par défaut, unité, commentaire). Les cotes MESURER viennent d'une photo ou d'une estimation.
 PARAMS = [
-    ("DIAL_D", 51.0, "mm", "Ø extérieur de l'anneau = Ø du M5Dial"),
     ("DEV_X", 65.2, "mm", "Centre M5Dial, X (bissectrice des deux branches, à 82 mm du moyeu comme sur l'OMP : place du klaxon)"),
     ("DEV_Y", -49.6, "mm", "Centre M5Dial, Y"),
     # Volant GT2i PRO 70 (MR-VOL003, Ø 350, profondeur 70, entraxe 6 x 70, jante 34 x 30). Mesuré sur la photo de face
@@ -87,7 +86,7 @@ OBSOLETE = ["WALL", "FLOOR", "CUP_H", "NOTCH_W", "NOTCH_ANGLE", "RIBS", "RIB", "
             "ARM_W", "ARM_ROOT_W",  # anciens bras (remplacés par une plaque d'un seul contour)
             "PEG_D", "CLIP_LIP", "CLIP_LIP_T", "WIN_ANG", "CLIP_WALL", "CLIP_GAP",  # anciens téton, crochets, parois
             "ENV_HOLDER", "IMU_HOLDER",  # anciens logements des capteurs (fixés à la main, câbles Grove)
-            "SPOKE_T"]  # jamais utilisée ici : l'épaisseur de la branche ne compte que dans CacheEcrou.py
+            "SPOKE_T", "DIAL_D"]  # sans effet : l'épaisseur de la branche ne compte que dans CacheEcrou.py
 
 NEW = adsk.fusion.FeatureOperations.NewBodyFeatureOperation
 JOIN = adsk.fusion.FeatureOperations.JoinFeatureOperation
@@ -331,8 +330,6 @@ CLIP_PLAY = 0.4              # course du cran au-delà du bord d'accroche : il t
                              # écarts d'impression ; le ressort ramène la cartouche contre ce bord
 CLIP_D = 1.0                 # profondeur des logements borgnes des crans dans les flancs (peau de 0,6 dehors)
 SPRING_D, SPRING_L = 5.4, 9.0  # logement du ressort d'éjection (ressort de stylo Ø 5 max, 14 mm et plus)
-X_S = -18.0                  # bout intérieur de la cartouche, depuis le centre du M5Dial : les embouts mâles et leurs
-                             # fils tombent sous la couronne, droit sous le M5Dial
 
 
 def rrect(cx, cy, length, width, ang, r):
@@ -375,25 +372,18 @@ def battery(b, P, cup, cx, cy, z_b, r_clr, a_out, z_mount):
 
     wall, L, W, T = P["SHELL_WALL"], P["BAT_L"], P["BAT_W"], P["BAT_T"]
     cart = P["BAT_TYPE"] >= 0.5
-    x_tray, l_tray = 0.0, L + 2 * wall  # coque : centrée sous le M5Dial
+    l_tray = L + 2 * wall        # bac centré sous le M5Dial (coque ; support de cartouche : il tourne dans le tube)
     z_tt = z_b                   # dessus du bac : sous la couronne (coque)
     if cart:  # support de cartouche : plus étroit, plus épais (embouts au-dessus de la pile), plus court
-        wb = CELL_D + 2 * CART_WALL                             # corps de la cartouche
-        tc = CART_WALL + CELL_D + MID_WALL + DUP_PAD + DUP_H    # pile, plancher, berceau des embouts
-        W, T = wb + 2 * (ARM_GAP + ARM_T) + 0.6, tc + 0.6       # logement : bras compris, 0,3 de jeu par côté
-        l_b = END_WALL + BORE_L                                 # longueur de la cartouche (sans bouchon)
-        l_tray = l_b - CART_OUT + wall
-        x0 = -l_tray / 2         # centré : il tourne dans l'alésage du tube (quart de tour de la baïonnette)
-        x_stop = x0 + wall                                      # butée : bout intérieur de la cartouche
-        x1 = x_stop + l_b - CART_OUT                            # bout ouvert
-        x_tray = 0.0
+        d = cart_dims(P)
+        W, T, l_tray, x1 = d["W"], d["T"], d["l_tray"], d["x1"]
         z_tt = z_b + BOSS_H      # dessus du bac au niveau du haut de la couronne : tout remonte de BOSS_H
     h_tray = T + 2 * wall        # fond, logement, dessus plein
     if cart:  # coins arrondis : le bac tourne dans l'alésage du tube (Ø 2 x r_clr)
-        shell = b.solid(b.poly(rrect(*at(x_tray), l_tray, W + 2 * wall, ang, 3.0)), z_tt - h_tray, h_tray)
+        shell = b.solid(b.poly(rrect(cx, cy, l_tray, W + 2 * wall, ang, 3.0)), z_tt - h_tray, h_tray)
         assert math.hypot(l_tray / 2 - 3, W / 2 + wall - 3) + 3 < r_b - 0.2, "le bac ne tourne pas dans le tube"
     else:
-        shell = b.solid(b.rect(*at(x_tray), l_tray, W + 2 * wall, ang), z_tt - h_tray, h_tray)
+        shell = b.solid(b.rect(cx, cy, l_tray, W + 2 * wall, ang), z_tt - h_tray, h_tray)
     shell.name = "Support cartouche" if cart else "Coque batterie"
     # Collerette à 45° du bord de la coque jusqu'à la couronne : imprimable sans support
     w2 = W / 2 + wall
@@ -417,9 +407,8 @@ def battery(b, P, cup, cx, cy, z_b, r_clr, a_out, z_mount):
     loc = lambda px, py: (cx + px * u[0] + py * v[0], cy + px * u[1] + py * v[1])
     z_mid = z_tt - wall - T / 2
     if cart:
-        FRAMES["holder"] = (cx, cy, ang, z_tt)
-        holder_cuts(b, shell, loc, ang, z_tt, W, T, wall, x_stop, x1, wb, tc)
-        cartridge_bodies(b, loc, ang, z_tt, T, wall, x_stop, x1, wb, tc, l_b)
+        holder_cuts(b, shell, loc, ang, z_tt, W, T, wall, d["x_stop"], x1, d["tc"])
+        cartridge_bodies(b, loc, ang, z_tt, T, wall, d["x_stop"], x1, d["wb"], d["tc"], d["l_b"])
         # Encoche au pied du tube : le bout de la cartouche (et ses bras à pincer) sort du tube côté jante
         top = z_tt - wall + 0.4
         b.extrude(b.rect(*loc(x1 + 6, 0), 14, W + 2, ang), z_mount - 1, top - z_mount + 1, CUT, [cup])
@@ -487,9 +476,9 @@ VENTS_SIDE = [(3.5, 13.0)]           # (x depuis la butée, longueur) ; 2 fentes
 VENT_W = 1.6
 
 
-def holder_cuts(b, shell, loc, ang, z_tt, W, T, wall, x_stop, x1, wb, tc):
+def holder_cuts(b, shell, loc, ang, z_tt, W, T, wall, x_stop, x1, tc):
     """Logement d'une cartouche 16350 dans `shell` (support du volant ou chargeur) : bloc des embouts mâles,
-    rainure du détrompeur, fenêtres des crans, aérations. Dessus du bac à z_tt, butée à x_stop, bout ouvert à x1."""
+    logement du ressort, logements borgnes des crans, aérations. Dessus du bac à z_tt, butée à x_stop, bout ouvert à x1."""
     L_ = cart_levels(z_tt, T, wall, tc)
     z_cb, z_ct, z_mt, z_pf, z_pin, zw = L_["z_cb"], L_["z_ct"], L_["z_mt"], L_["z_pf"], L_["z_pin"], L_["zw"]
     xr = x_stop + RECESS                 # fin de l'abaissement de la cartouche = face avant du berceau femelle
@@ -551,7 +540,7 @@ def edges_along(body, u, zsel):
 
 def cartridge_bodies(b, loc, ang, z_tt, T, wall, x_stop, x1, wb, tc, l_b):
     """Cartouche 16350 posée dans son logement (corps "Cartouche 16350") et son bouchon ("Bouchon cartouche").
-    La cartouche entre par le bout ouvert ; ses deux bras à cran cliquent dans les fenêtres des flancs ; on les
+    La cartouche entre par le bout ouvert ; ses deux bras à cran cliquent dans les logements des flancs ; on les
     pince (leurs bouts dépassent) pour la ressortir. En fin de course, les broches des 2 embouts Dupont mâles (bloc
     du support) entrent dans les 2 embouts femelles (berceau de la cartouche).
     Fils : une fente ouverte sur toute la longueur relie l'alésage à la gouttière du dessus ; les deux fils de la pile y
@@ -644,7 +633,6 @@ JNR_W, JNR_L, PCB_T = 28.0, 22.0, 1.0  # carte : largeur, longueur (sans l'ongle
 TAB_W, TAB_L, TAB_OFF = 11.0, 8.5, 5.0  # onglet de la prise : largeur, longueur, distance au bord gauche (afficheur
                              # dessus, prise vers soi) ; 5 et non 4 : à l'essai l'ouverture était 1 mm trop à gauche
 USB_W, USB_H = 9.2, 3.3      # prise USB-C sous l'onglet : encoche à sa taille (3,2 de haut + jeu)
-USB_OVH = 1.0                # la prise dépasse du bout de l'onglet d'environ 1 mm (maquette de contrôle)
 TAB_IN = 0.0                 # bout de l'onglet au ras de la face avant : la prise est au bord (elle dépasse un peu)
 SOCK_Z = 1.0                 # prise surélevée de 1 mm : la fiche passe au-dessus du bout de la cartouche
 DISP = (3.5, 9.5, 13.5, 8.0) # afficheur : depuis le bord gauche, depuis le bord opposé à la prise, largeur, profondeur
@@ -655,20 +643,19 @@ BOARD_DY = 1.9               # carte décalée vers +y : le plot du trou du haut
 BAY_IN_W = JNR_W + 0.6 + 2 * BOARD_DY  # compartiment centré (symétrique), la carte décalée dedans
 LID_T, LIP_H, LIP_T = 1.6, 2.5, 1.2  # couvercle : plaque, rebord emboîté (0,2 de jeu), épaisseur du rebord
 BAY_H = SOCK_Z + USB_H - 0.1 + PCB_T + 0.2 + LIP_H  # le rebord du couvercle arrive 0,2 au-dessus de la carte : il la tient
-FRAMES = {}                  # repères (cx, cy, angle, dessus du bac) du support et du chargeur, pour les contrôles
 
 
 def cart_dims(P):
     """Cotes communes cartouche / logement : corps, logement, longueurs, positions (repère du bac centré)."""
     wall = P["SHELL_WALL"]
-    wb = CELL_D + 2 * CART_WALL
-    tc = CART_WALL + CELL_D + MID_WALL + DUP_PAD + DUP_H
-    W, T = wb + 2 * (ARM_GAP + ARM_T) + 0.6, tc + 0.6
-    l_b = END_WALL + BORE_L
+    wb = CELL_D + 2 * CART_WALL                           # corps de la cartouche
+    tc = CART_WALL + CELL_D + MID_WALL + DUP_PAD + DUP_H  # pile, plancher, berceau des embouts
+    W, T = wb + 2 * (ARM_GAP + ARM_T) + 0.6, tc + 0.6     # logement : bras compris, 0,3 de jeu par côté
+    l_b = END_WALL + BORE_L                               # longueur de la cartouche (sans bouchon)
     l_tray = l_b - CART_OUT + wall
     x0 = -l_tray / 2
-    x_stop = x0 + wall
-    x1 = x_stop + l_b - CART_OUT
+    x_stop = x0 + wall                                    # butée : bout intérieur de la cartouche
+    x1 = x_stop + l_b - CART_OUT                          # bout ouvert
     return dict(wall=wall, wb=wb, tc=tc, W=W, T=T, l_b=l_b, l_tray=l_tray, x0=x0, x_stop=x_stop, x1=x1)
 
 
@@ -680,7 +667,6 @@ def dock(b, P):
     loc = lambda px, py: (ox + px, oy + py)
     h_tray = T + 2 * wall
     z_tt = h_tray
-    FRAMES["dock"] = (ox, oy, 0.0, z_tt)
     bw = BAY_IN_W + 2 * wall
     tw = max(W + 2 * wall, bw)           # bac aussi large que le compartiment : parois des flancs épaissies
     body = b.solid(b.rrect_arcs(ox, oy, l_tray, tw, 0, 3.0), 0, h_tray)
@@ -717,7 +703,7 @@ def dock(b, P):
     b.extrude(b.rect(*loc(xf - (wall + 0.3) / 2 + 0.2, yt), wall + 0.3, TAB_W + 0.6, 0), z_pb - 0.2, BAY_H + 1, CUT, [body])
     # Logement de la cartouche (mêmes découpes que le support du volant) : le bloc des embouts s'ouvre dans le
     # compartiment, derrière la carte ; le dessus du bac sert de fond au compartiment
-    holder_cuts(b, body, loc, 0.0, z_tt, W, T, wall, x_stop, x1, d["wb"], d["tc"])
+    holder_cuts(b, body, loc, 0.0, z_tt, W, T, wall, x_stop, x1, d["tc"])
     # Aérations des flancs prolongées à travers les parois épaissies
     z_ax = cart_levels(z_tt, T, wall, d["tc"])["z_ax"]
     for vx, vl in VENTS_SIDE:
@@ -740,7 +726,6 @@ def dock(b, P):
     dx0, dy0, dw, dd = DISP
     b.extrude(b.poly(rrect(*loc(xb0 + dy0 + dd / 2, BOARD_DY - JNR_W / 2 + dx0 + dw / 2), dd + 0.6, dw + 0.6, 0, 1.0)),
               zt - 0.1, LID_T + 0.2, CUT, [lid])
-    FRAMES["board"] = (xb0, xb1, xt1, yt, z_sb, z_pb, holes)
     return body, lid
 
 
@@ -768,18 +753,16 @@ assert free_runs(set(range(350, 371)) | set(range(100, 120))) == [(11, 89), (120
 def build(comp, P):
     b = Builder(comp)
     cx, cy = P["DEV_X"], P["DEV_Y"]
-    r_out = P["DIAL_D"] / 2
     # Plan du plateau (= dos de la plaque, où se colle la batterie) : sous le bout le plus bas des coins
     z_b = min(P[k + "_DZ"] - P["PAD_L"] / 2 * math.sin(math.radians(P[k + "_TILT"])) for k in ("R", "B")) - P["PAD_MIN"]
     test = P["TEST_FIT"] >= 0.5  # essai d'angle : mêmes pattes et même plaque entre elles, sans la partie M5Dial
     slab = P["ARM_T"]  # pièce d'essai : plaque entre les pattes ; support complet : disque caché dans le tube
     z_ring = z_b + P["DIAL_RISE"]  # bas de l'anneau qui tient le M5Dial
-    raised = P["DIAL_RISE"] > 9
     r_clr = P["CLAMP_D"] / 2 + P["CLAMP_GAP"]  # vide sous l'anneau rehaussé : le collier s'y visse
-    r_base = r_clr + P["TUBE_WALL"] if raised else r_out
+    r_base = r_clr + P["TUBE_WALL"]
     # Baïonnette : au pied du tube pour la coque LiPo ; pour la cartouche, le support remonte dans le tube jusqu'à
     # BAT_GAP sous CLAMP_H : il pend d'autant moins.
-    up = P["BAT_TYPE"] >= 0.5 and raised and not test
+    up = P["BAT_TYPE"] >= 0.5 and not test
     z_cr = max(z_b, z_ring - P["CLAMP_H"] - P["BAT_GAP"] - BOSS_H) if up else z_b  # bas de la couronne
     z_win = z_cr + GROOVE_Z1 + 1.2  # bas des fenêtres du tube, au-dessus de la gorge de la baïonnette
 
@@ -845,12 +828,8 @@ def build(comp, P):
     z_floor = z_b - 1  # ouvert dessous : le collier se met par-dessous
     if not test:
         b.extrude(b.circles([(cx, cy)], r_in), z_floor, 200, CUT, [cup])
-    if raised and not test:  # sous l'anneau plat de RING_T : rien dans le rayon du collier
+        # Sous l'anneau plat de RING_T : rien dans le rayon du collier (le corps du M5Dial et son USB-C y ressortent)
         b.extrude(b.circles([(cx, cy)], r_clr), z_floor, z_ring - z_floor, CUT, [cup])
-    # Anneau de RING_T seulement : le corps du M5Dial (et son USB-C) ressort dessous. Sans rehausse, la plaque autour
-    # est abaissée au même niveau, 1 mm plus large que la collerette pour qu'elle ne frotte pas.
-    if P["DIAL_RISE"] + P["RING_T"] < slab and not test:
-        b.extrude(b.circles([(cx, cy)], r_out + 1), z_b + P["RING_T"], 60, CUT, [cup])
     # Face plateau : tout ce qui est sous z_b disparaît -> une seule face plane, pas de support
     b.extrude(b.rect(cx, cy, 500, 500, 0), z_b - 80, 80, CUT, [cup])
 
@@ -877,7 +856,7 @@ def build(comp, P):
     # les doigts y passent pour tenir le collier, ainsi que la prise USB-C (au dos du M5Dial) et le câble de batterie.
     # Le haut en arche s'imprime sans support et garde le tube rigide.
     # Les fenêtres évitent aussi l'endroit où chaque patte rejoint le tube (sinon : ailettes et entailles).
-    if raised and not test:
+    if not test:
         legs = [math.degrees(math.atan2(P[k + "_Y"] - cy, P[k + "_X"] - cx)) for k in ("R", "B")] + [a_out]
         for a in legs:
             busy.update(range(int(round(a - P["LEG_ANG"] / 2)), int(round(a + P["LEG_ANG"] / 2)) + 1))
@@ -914,7 +893,7 @@ def build(comp, P):
         for t in (hole, nut):
             b.tilt(t, x, y, rad, til, dz)
             b.combine(cup, t, CUT)
-    if raised and not test:
+    if not test:
         battery(b, P, cup, cx, cy, z_cr, r_clr, a_out, z_b)
         if up:
             dock(b, P)

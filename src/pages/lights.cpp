@@ -63,7 +63,7 @@ static bool draw(float) {
   std::string chip = up >= 0 ? "Updating relay " + std::to_string((int)(up * 100)) + "%"
                      : !st.empty() ? st
                      : !conn ? (lightsBusy() ? "Connecting..." : "Disconnected")
-                     : justSent ? "Sent" : sel == sent ? "Active" : empty ? "No file on the relay" : "Press to send";
+                     : justSent ? "Sent" : sel == sent ? "Active" : empty ? "No file or radio off" : "Press to send";
   uiChip(190, chip.c_str(), up >= 0 || conn ? UI_POSITIVE : UI_NEGATIVE);
   return justSent || up >= 0 || !st.empty();  // "Sent" redevient "Active" à l'heure ; progression suivie
 }

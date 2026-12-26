@@ -21,6 +21,7 @@ static uint32_t endAt = 0, ringAt = 0;
 static bool running = false, ringing = false;
 
 bool timerActive() { return running || ringing; }
+bool timerRinging() { return ringing; }
 
 static uint32_t remaining(uint32_t now) { return running ? (int32_t)(endAt - now) > 0 ? endAt - now : 0 : remainMs; }
 
@@ -81,7 +82,7 @@ static bool draw(float) {
   uint16_t acc = rgb565(ACCENT_RGB[settings.accent][0]);
   if (ringing) uiChip(188, "Time's up", UI_NEGATIVE, UI_NEGATIVE);
   else if (running) uiChip(188, "Running", acc, acc);
-  else uiChip(188, ms == totalMs ? "Turn to set, press to start" : ms ? "Paused" : "Swipe to reset");
+  else uiChip(188, ms == totalMs ? "Press to start" : ms ? "Paused" : "Swipe to reset");
   return running || ringing;
 }
 
@@ -98,7 +99,6 @@ static void wheel(int detents) {
 
 static void click() {
   uint32_t now = millis();
-  if (ringing) return;  // le geste coupe déjà la sonnerie (timerService)
   if (running) {
     remainMs = remaining(now);
     running = false;

@@ -12,7 +12,7 @@
 
 // Mêmes UUID que le relais
 static const char* SVC_UUID = "6a3e0001-1f5b-4c4e-9a63-0e1c5d2b7f10";
-static const char* MODE_UUID = "6a3e0002-1f5b-4c4e-9a63-0e1c5d2b7f10";   // écriture : 1 octet, mode 0..3
+static const char* MODE_UUID = "6a3e0002-1f5b-4c4e-9a63-0e1c5d2b7f10";   // écriture : 1 octet, mode 0..LIGHT_MODES-1
 static const char* NAMES_UUID = "6a3e0003-1f5b-4c4e-9a63-0e1c5d2b7f10";  // "nom\nnom\nnom\nnom" ("" = vide)
 
 static NimBLEClient* client = nullptr;
@@ -98,7 +98,7 @@ int lightsSent() {
 }
 
 bool lightsSend(int mode) {
-  if (!modeChr || lightsName(mode).empty()) return false;
+  if (!modeChr || !client->isConnected() || lightsName(mode).empty()) return false;
   uint8_t m = mode;
   if (!modeChr->writeValue(&m, 1, true)) return false;  // avec réponse : le relais a bien reçu
   if (lightsSent() != mode) {  // les ampoules ne renvoient pas leur état : le dernier envoi est gardé
@@ -158,15 +158,24 @@ static void setStatus(const std::string& s) {
   dirty = true;
 }
 
-// Envoie l'image gardée si le relais a une autre version. "" = rien à faire ou réussi, sinon l'erreur.
+// Rang d'une version du relais : "r8" -> 8 (nombre de commits, voir le CI) ; "dev" (compilée à la main) : jamais
+// remplacée ; autre ("1.x", d'avant cette numérotation) : toujours.
+static int relayRank(const std::string& v) { return v == "dev" ? INT_MAX : v[0] == 'r' ? atoi(v.c_str() + 1) : 0; }
+
+void lightsSelfTest() {
+  assert(relayRank("r10") > relayRank("r9") && relayRank("r1") > relayRank("1.4.0") && relayRank("dev") > relayRank("r99"));
+  assert(relayRank("") == 0);
+}
+
+// Envoie l'image gardée si le relais a une version plus ancienne. "" = rien à faire ou réussi, sinon l'erreur.
 static std::string sendImage(NimBLERemoteService* s) {
   std::string ver = lightsImageVersion();
   if (ver.empty() || tried) return "";
   NimBLERemoteCharacteristic* vc = s->getCharacteristic(VER_UUID);
   NimBLERemoteCharacteristic* oc = s->getCharacteristic(OTA_UUID);
-  if (vc && oc && vc->readValue() == ver) return "";  // déjà à jour
+  if (vc && oc && relayRank(vc->readValue()) >= relayRank(ver)) return "";  // déjà à jour, ou plus récent
   tried = true;
-  if (!vc || !oc) return "update it once over USB";  // relais d'avant la mise à jour en Bluetooth
+  if (!vc || !oc) return "update by USB";  // relais d'avant la mise à jour en Bluetooth
   Preferences p;
   p.begin("relayimg", true);
   uint32_t size = p.getUInt("size", 0);
@@ -228,7 +237,7 @@ static void connectTask(void*) {
       relayVer = v;
     }
     if (s && !unlock(s)) {
-      setStatus("Relay paired with another M5Dial");
+      setStatus("Other M5Dial paired");
       s = nullptr;  // déconnecté plus bas
     }
     if (s && !tried && !lightsImageVersion().empty()) {
@@ -242,7 +251,7 @@ static void connectTask(void*) {
       setNames(nc->readValue());
       nc->subscribe(true, [](NimBLERemoteCharacteristic*, uint8_t* d, size_t n, bool) { setNames(std::string((char*)d, n)); });
     }
-    if (!mc) client->disconnect();
+    if (!mc) bleDisconnect(client);
   }
   modeChr = mc;
   retryAt = millis();
@@ -277,7 +286,11 @@ void lightsService(bool lightsPage) {
     return;
   }
   if (connecting) return;
-  if (modeChr) { modeChr = nullptr; dirty = true; }  // relais perdu (hors de portée, coupé, ou il a refusé ce M5Dial)
+  if (modeChr) {  // page quittée, ou relais perdu (hors de portée, coupé, ou il a refusé ce M5Dial)
+    if (!bleClosed(client)) return;  // fermeture en cours : la barre LED attend aussi (lightsConnected())
+    modeChr = nullptr;
+    dirty = true;
+  }
   if (!want) { found = false; return; }
   // Nouvelle connexion : seulement sur la page, et une fois la barre LED déconnectée (ouvrir une connexion pendant
   // que l'autre se fermait ou s'ouvrait réinitialisait la pile Bluetooth : plantage en passant de Phares à LED).

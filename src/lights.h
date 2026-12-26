@@ -17,11 +17,12 @@ bool lightsSend(int mode);            // false si non connecté ou mode vide
 int lightsSent();                     // dernier mode envoyé (gardé à l'extinction), -1 si aucun
 void lightsSendLater(int mode);       // envoyé dès que le relais est connecté (scènes) ; -1 = annuler
 bool lightsPending();                 // un envoi attend encore la connexion
+void lightsSelfTest();                // comparaison des versions du relais
 int lightsPendingResult();            // après : 1 reçu par le relais, 0 refusé (mode vide), -1 pas tenté
 std::string lightsVersion();          // version du relais lue à la connexion, "" si pas encore connecté
 
 // Mise à jour du relais : Réglages > Update télécharge ota/relay.bin dans la partition "bootanim" ; à la connexion
-// suivante, si la version du relais diffère, l'image lui est envoyée en Bluetooth.
+// suivante, si la version du relais est plus ancienne, l'image lui est envoyée en Bluetooth.
 #include <esp_partition.h>
 const esp_partition_t* lightsImagePart();
 std::string lightsImageVersion();     // version de l'image gardée, "" si aucune

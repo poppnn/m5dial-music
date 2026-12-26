@@ -44,8 +44,8 @@ is set in the **Web UI** (Page order); the first one opens after the boot screen
 - Battery saving: screen dims after 20 s without input (any input wakes it), automatic power off after 10 min
   without a connected Bluetooth device; the WAKE button turns it back on. Both delays are adjustable.
 - Swipe left / right: next / previous track (LED: colour, Timer: reset)
-- Music screen: time of day, NOW PLAYING / PAUSED, title, artist, a **transport row** (⏮, play / pause in an accent
-  disc, ⏭: tap them), elapsed and remaining time, and the progress arc (round ends).
+- Music screen: time of day, NOW PLAYING / PAUSED, title, artist, a **transport row** (tap ⏮ or ⏭; play / pause in an
+  accent disc shows the state: press the wheel to change it), elapsed and remaining time, and the progress arc (round ends).
 - iPhone: **shuffle** and **repeat** icons at the bottom (accent = on, a "1" badge = repeat one): tap them to change.
 - Turning the wheel for the volume turns the outer ring white and moves it to the level (iPhone), then it fades
   back to the page's own ring; no other screen.
@@ -101,11 +101,11 @@ in every firmware) talks to the relay over Bluetooth, next to the phone and the 
   CSN → GPIO 7, GDO0 → GPIO 3.
 - **Install**: web flasher, section Headlights, "Install on the ESP32-C3".
 - **Codes**: press the relay's BOOT button (blue LED on), join the Wi-Fi **M5Dial Phares** (password `phares2026`),
-  open http://192.168.4.1, pick one `.sub` file per mode (up to 8), name it, tap Test. BOOT again (or 10 min after the phone
+  open http://192.168.4.1, pick one `.sub` file per mode (up to 8; Read RAW: about 2 seconds, 60 KB at most), name it, tap Test. BOOT again (or 10 min after the phone
   leaves) turns the Wi-Fi off. Files are checked on upload (frequency in the CC1101 bands, RAW or Princeton).
 - **M5Dial**: Headlights page, only the modes that have a file (one arc each), turn = pick a mode, press = send.
   Accent arc = mode last sent (the bulbs do not report their state; remembered across power off), white arc = picked,
-  not sent yet. Mode names are remembered too: shown before the relay connects, and in the Web UI scenes.
+  not sent yet. No mode is offered while the relay's radio does not answer (check the CC1101 wiring). Mode names are remembered too: shown before the relay connects, and in the Web UI scenes.
 
 ## Scenes
 
@@ -119,7 +119,7 @@ Bluetooth connection at a time). The chip says **Done**, or which device was not
 
 - **Timer** (countdown, it replaces the stopwatch): turn = ± 1 minute (before starting: the duration, 1 to 180 min;
   while running: the time left), press = start / pause, swipe = back to the set duration. At zero it beeps on any
-  page and wakes the screen, until the next input (1 min at most).
+  page and wakes the screen, until the next input (1 min at most), which only stops the beeping.
 - **Clock**: phone time and date, seconds ring. The M5Dial RTC keeps the time while
   disconnected and off; it is set again on every connection (and when daylight saving time changes).
 - **System**: last boot reason (normal, crash, watchdog, brownout), connected phone and its signal, Govee LEDs,
@@ -134,22 +134,22 @@ Bluetooth connection at a time). The chip says **Done**, or which device was not
     full), **accent** of the interface, a two-colour gradient (Ember, Ocean, Lime, Gold, Rose, Mono: arcs, play button,
     avatars, active icons, the glow at the top of the screen), **Click**: a buzzer beep on every wheel detent and press, the same as the factory firmware (wheel 7000 / 6000 Hz by direction, press 2000 Hz, 20 ms; the
     M5Dial has no vibration motor), on by default.
-  - **Update** (over the air, no computer needed): shows the saved hotspot ("choose Wi-Fi" if none). Hotspot on
+  - **Update** (over the air, no computer needed): shows the saved hotspot ("Wi-Fi…" if none). Hotspot on
     (iPhone: Personal Hotspot screen open, Maximize Compatibility, 2.4 GHz only), first press = "confirm?", second
     press: Bluetooth stops and the M5Dial lists the Wi-Fi networks it sees (saved one first, then "Scan again",
     "Cancel"); turn the wheel and press to pick one. For a new network, type the password with the wheel: turn = character
     (OK, DEL, then a-z, 0-9, A-Z, space, symbols), press = add it, hold = done (DEL on an empty password goes
-    back). The network that works is saved for next time (or send it from the web flasher, section 7). Then it
+    back). The network that works is saved for next time (or type it in the Web UI). Then it
     reads the published version and, if it differs, downloads this platform's firmware
     over HTTPS (certificate checked against pinned roots), writes it to the second app slot, checks it and
     restarts on it. Once connected it waits for the hotspot to reach the internet (up to 20 s, the iPhone needs a few seconds) and tries the version check 3 times. Up to date or any error: it says so (with the cause and the free memory) and restarts as before. Press during "Connecting" to go
     back to the list (wrong password: it asks again).
   - **Web UI** (from the phone, no computer): press twice, pick the hotspot like for Update, then open the address
     shown on the M5Dial (`http://172.20.10.x` on an iPhone hotspot) in the phone's browser. The page changes every
-    setting (same as here, plus the **page order**, LED colour, hue and brightness, and the hotspot), **exports** them as a JSON file
+    setting (same as here, plus the **page order**, LED colour, hue and brightness, and the hotspot), **exports** them as a JSON file (without the hotspot)
     and **imports** one (all values checked first: a wrong file changes nothing), **checks for and installs a firmware update** (progress shown on the page and on the M5Dial, which restarts at the end), lists the paired devices
     ("Forget": done at the next restart, Bluetooth being off meanwhile). Bluetooth is off during the session; "Done", a press on the
-    M5Dial or 15 minutes without use restarts it. No password on the page: only devices on your hotspot reach it.
+    M5Dial or 15 minutes without use restarts it. No password on the page: only devices on your hotspot reach it, and orders from any other web page are refused.
   - Brightness: day, night or **auto** (night between "Night from" and "Night until", 21:00 → 7:00 by default,
     from the iPhone time; unknown time = day).
   - Paired devices (name read on connection, connected one in green): "Forget" a device, or "Erase all".

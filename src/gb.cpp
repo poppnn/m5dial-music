@@ -29,7 +29,8 @@ static std::set<std::string> ids;     // notifications présentes sur le télép
 
 // Tâche BLE : on ne fait que découper en lignes ; tout le reste (toasts, heure) dans loop().
 class RxCB : public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) override {
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
+    if (!info.isBonded()) return;  // appairage hors de la fenêtre : chiffré mais pas enregistré, refusé (ble_phone.cpp)
     NimBLEAttValue v = c->getValue();
     std::lock_guard<std::mutex> lock(mtx);
     for (size_t i = 0; i < v.size(); i++) {
@@ -37,6 +38,8 @@ class RxCB : public NimBLECharacteristicCallbacks {
       if (ch == '\n') {
         if (lines.size() < 16) lines.push_back(partial);  // file pleine : ligne perdue
         partial.clear();
+      } else if (ch == '\x10') {
+        partial.clear();  // début de ligne : oublie une ligne coupée par une déconnexion
       } else if (partial.size() < 2048) {
         partial += ch;  // ligne trop longue : la fin (texte de notification) est coupée
       }
@@ -131,7 +134,7 @@ static std::string field(const std::string& js, const char* key) {
 
 static void handle(const std::string& line) {
   size_t p = line.find("setTime(");
-  if (p != std::string::npos) {
+  if (p != std::string::npos && line.find("GB(") == std::string::npos) {  // pas dans le texte d'un message
     long long t = atoll(line.c_str() + p + 8);
     size_t z = line.find("setTimeZone(");
     float tz = z != std::string::npos ? atof(line.c_str() + z + 12) : 0;

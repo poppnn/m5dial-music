@@ -3,6 +3,10 @@
 #include <initializer_list>
 #include <stdint.h>
 
+class NimBLEClient;
+bool bleClosed(const NimBLEClient* c);   // connexion vraiment finie : isConnected() devient faux dès la demande
+void bleDisconnect(NimBLEClient* c);     // ferme et attend la fin (tâche de fond seulement, 5 s au plus)
+
 struct LedColor { const char* name; uint8_t r, g, b; };
 extern const LedColor LED_COLORS[];
 extern const int LED_COLOR_COUNT;

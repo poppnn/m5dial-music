@@ -107,6 +107,13 @@ static void sendColor(const LedColor& c) {
   goveeSend({0x33, 0x05, 0x15, 0x01, c.r, c.g, c.b, 0, 0, 0, 0, 0, 0xFF, 0x7F});
 }
 
+bool bleClosed(const NimBLEClient* c) { return c->getConnHandle() == BLE_HS_CONN_HANDLE_NONE; }
+
+void bleDisconnect(NimBLEClient* c) {
+  c->disconnect();
+  for (uint32_t t0 = millis(); !bleClosed(c) && millis() - t0 < 5000;) delay(10);
+}
+
 // Connexion + découverte des services : jusqu'à ~3 s bloquantes, faites dans une tâche à part pour que l'interface
 // (glissement vers la page LED, molette) ne gèle pas.
 static void connectTask(void*) {
@@ -118,6 +125,7 @@ static void connectTask(void*) {
   if (goveeClient->connect(goveeAddr)) {
     NimBLERemoteService* s = goveeClient->getService(GOVEE_SVC);
     wr = s ? s->getCharacteristic(GOVEE_WR) : nullptr;
+    if (!wr) bleDisconnect(goveeClient);  // service introuvable : sinon la barre restait prise, invisible au scan
   }
   if (wr && ledOn) {  // connectée : la barre reprend la couleur et la luminosité mémorisées
     colorPending = true;
@@ -182,7 +190,11 @@ void goveeService(bool ledPage) {
     return;
   }
   if (connecting) return;
-  if (goveeWr) { goveeWr = nullptr; dirty = true; }
+  if (goveeWr) {
+    if (!bleClosed(goveeClient)) return;  // fermeture en cours : le relais attend aussi (goveeConnected())
+    goveeWr = nullptr;
+    dirty = true;
+  }
   if (!want) { goveeFound = false; return; }
   if (!ledPage || lightsBusy() || lightsConnected()) return;  // relais d'abord déconnecté (voir lightsService)
   if (goveeFound) {

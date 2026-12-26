@@ -1,5 +1,5 @@
 // Mise à jour sans fil (OTA) : par le partage de connexion du téléphone, choisi et son mot de passe tapé à la molette
-// (ou envoyés depuis le web flasher), télécharge le firmware publié sur GitHub Pages pour cette plateforme s'il change.
+// (ou dans la Web UI), télécharge le firmware publié sur GitHub Pages pour cette plateforme s'il change.
 #pragma once
 
 #include <string>
@@ -14,6 +14,8 @@ void otaRun();  // Réglages > Update : prend tout l'écran, ne revient pas (red
 // Wi-Fi déjà connecté (Update, Web UI) : attend qu'Internet réponde, lit la version publiée. "" = ok (ver rempli),
 // sinon la raison de l'échec.
 std::string otaLatest(std::string& ver);
-// Télécharge et installe cette version, puis redémarre (ne revient pas). hook : appelé en continu (Web UI).
+bool otaRelayNew();  // le firmware publié du relais phares n'est pas encore dans le M5Dial
+// Télécharge et installe cette version (si c'est la sienne : seulement le firmware du relais, s'il est nouveau), puis
+// redémarre (ne revient pas). hook : appelé en continu (Web UI).
 [[noreturn]] void otaInstall(const std::string& version, void (*hook)() = nullptr);
 std::string otaStatusJson();  // ce que montre l'écran : {"title","line","line2","progress"}

@@ -118,10 +118,10 @@ static PickRow rowAt(int i, int bonds, const std::string& peer) {
     r.label = LABELS[i];
     valueText(i, val, sizeof(val));
     r.value = val;
-  } else if (i == IT_UPDATE) {  // partage de connexion enregistré (choisi à la molette ou depuis le web flasher)
+  } else if (i == IT_UPDATE) {  // partage de connexion enregistré (choisi à la molette ou dans la Web UI)
     r.label = "Update";
     r.value = wifiName;
-  } else if (i == IT_WEBUI) {  // réglages, image de démarrage... depuis le navigateur du téléphone
+  } else if (i == IT_WEBUI) {  // réglages, scènes... depuis le navigateur du téléphone
     r.label = "Web UI";
     r.value = "Phone";
   } else if (!bonds) {

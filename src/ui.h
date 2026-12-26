@@ -26,7 +26,7 @@ constexpr uint16_t rgb565(uint32_t rgb) {
 #define UI_POSITIVE  rgb565(0x32d74b)
 #define UI_NEGATIVE  rgb565(0xff453a)
 
-enum UiFont : uint8_t { F_CAPTION, F_MICRO, F_SMALL, F_BODY, F_STRONG, F_TITLE, F_FIGURE, F_DISPLAY, F_DISPLAY_XL, F_COUNT };
+enum UiFont : uint8_t { F_CAPTION, F_MICRO, F_SMALL, F_BODY, F_STRONG, F_TITLE, F_DISPLAY, F_DISPLAY_XL, F_COUNT };
 
 extern float uiAlpha;
 

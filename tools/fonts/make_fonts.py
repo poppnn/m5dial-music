@@ -27,8 +27,7 @@ STYLES = [
     ("BODY", 15, 500, 0, TEXT),        # artiste, lignes des listes, message
     ("STRONG", 16, 700, 0, TEXT),      # ligne choisie d'une liste
     ("TITLE", 21, 700, 0, TEXT),       # titre, préréglage LED, appelant
-    ("FIGURE", 22, 600, 0, DIGITS),    # centièmes
-    ("DISPLAY", 46, 700, 0, DIGITS + [ord("%")]),  # chrono, volume, téléchargement
+    ("DISPLAY", 46, 700, 0, DIGITS + [ord("%")]),  # minuteur, téléchargement
     ("DISPLAY_XL", 60, 800, 0, DIGITS),            # heure
 ]
 

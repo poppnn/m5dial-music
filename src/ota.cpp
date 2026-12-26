@@ -417,6 +417,7 @@ static int fetch(const char* file, const std::string& ver, size_t max, bool (*pu
 // relais en Bluetooth (lights.cpp). Effacé par secteur de 4 Ko au fil de l'écriture.
 static const esp_partition_t* relayPart;
 static uint32_t relayErased;
+static bool installed = false;  // firmware du M5Dial déjà écrit et vérifié : le relais peut échouer
 
 static bool relayPut(const uint8_t* b, int n, int off) {
   uint32_t end = off + n;
@@ -428,23 +429,32 @@ static bool relayPut(const uint8_t* b, int n, int off) {
   return esp_partition_write(relayPart, off, b, n) == ESP_OK;
 }
 
-// true si une nouvelle image du relais vient d'être téléchargée. Sa version (ota/relay.txt) ne change qu'avec son code :
-// pas de téléchargement, ni d'envoi au relais, à chaque mise à jour du M5Dial.
-static bool relayDownload() {
-  std::string ver;
+// Sa version (ota/relay.txt) ne change qu'avec son code : pas de téléchargement, ni d'envoi au relais, à chaque mise à
+// jour du M5Dial ; et il peut être le seul à avoir changé.
+static std::string relayVer;
+bool otaRelayNew() {
   relayPart = lightsImagePart();
-  if (!relayPart || !fetchVersion("relay.txt", ver).empty() || lightsImageVersion() == ver) return false;
+  return relayPart && fetchVersion("relay.txt", relayVer).empty() && relayVer != lightsImageVersion();
+}
+
+// true si une nouvelle image du relais vient d'être téléchargée.
+static bool relayDownload() {
+  if (!otaRelayNew()) return false;
   lightsImageSave(0, "");  // invalide tant qu'elle n'est pas complète
   relayErased = 0;
-  int got = fetch("relay.bin", "Relay " + ver, relayPart->size, relayPut, [] {});
-  if (got) lightsImageSave(got, ver);
+  int got = fetch("relay.bin", "Relay " + relayVer, relayPart->size, relayPut,
+                  [] { if (installed) finish("Updated", "Restarting", "Relay file: next time"); });
+  if (got) lightsImageSave(got, relayVer);
   return got > 0;
 }
 
 void otaInstall(const std::string& version, void (*hook)()) {
   idleHook = hook;
-  relayDownload();  // le firmware du relais aussi, que la mise à jour vienne des Réglages ou de la Web UI
   std::string ver = "v" + version;
+  if (version == FW_VERSION) {
+    if (relayDownload()) finish("Up to date", ver, "Relay: open Headlights");
+    finish("Up to date", ver);
+  }
   // Emplacement et tampon d'écriture (4 Ko) réservés AVANT la connexion TLS du téléchargement : pendant qu'elle est
   // ouverte (~45 Ko), sans PSRAM, ces 4 Ko pouvaient manquer ("No room for the firmware"). Taille exacte inconnue
   // ici : l'emplacement entier, ramené à ce qui a été reçu par Update.end(true).
@@ -458,6 +468,8 @@ void otaInstall(const std::string& version, void (*hook)()) {
                   [] { Update.abort(); });
   // Vérifie l'image (en-tête, empreinte SHA-256) avant de la rendre démarrable : une image abîmée n'est jamais lancée
   if (!got || !Update.end(true)) { Update.abort(); finish("Error", got ? Update.errorString() : "Empty download"); }
+  installed = true;
+  relayDownload();  // en dernier : coupé, il ne fait pas perdre la mise à jour du M5Dial (repris à la prochaine vérification)
   finish("Updated", ver + ", restarting");
 }
 
@@ -465,9 +477,5 @@ void otaRun() {
   wifiSession("Update");
   std::string ver, err = otaLatest(ver);
   if (!err.empty()) finish("Error", err, ramFree(), 6000);
-  if (ver == FW_VERSION) {
-    if (relayDownload()) finish("Up to date", "v" + ver, "Relay: open Headlights");
-    finish("Up to date", "v" + ver);
-  }
   otaInstall(ver);
 }

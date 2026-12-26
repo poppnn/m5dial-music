@@ -1,6 +1,6 @@
 // Web UI : Réglages > Web UI. Le M5Dial rejoint le partage de connexion du téléphone (Bluetooth arrêté pendant la
 // session) et sert une page à ouvrir dans le navigateur du téléphone : réglages, LED, Wi-Fi, export / import de la
-// configuration (fichier JSON), appareils appairés (oubliés au redémarrage), image de démarrage.
+// configuration (fichier JSON), appareils appairés (oubliés au redémarrage), mise à jour du firmware.
 #pragma once
 #include <string>
 

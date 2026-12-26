@@ -83,6 +83,8 @@ async def connect():
         if info.name != NAME:
             continue
         dev = await BluetoothLEDevice.from_id_async(info.id)
+        if dev is None:  # retiré, ou Bluetooth coupé juste après la recherche
+            continue
         # Sans cache : Windows garde la liste des services d'avant un changement de firmware
         res = await dev.get_gatt_services_for_uuid_with_cache_mode_async(NUS_SVC, BluetoothCacheMode.UNCACHED)
         if res.status != GattCommunicationStatus.SUCCESS or not len(res.services):
@@ -145,15 +147,21 @@ async def serve(dial, mgr, lis):
     known = await read_notifs(lis) if lis else {}  # déjà là à la connexion : comptées par Windows, pas affichées
     info, state, tick = None, None, 0
     while dial.connected():
-        new_info, playing, pos = await media_now(mgr)
-        if new_info != info:
-            await dial.send(gb_line({"t": "musicinfo", **new_info}))
-            info, state = new_info, None
-        # Position renvoyée seulement si elle s'écarte de ce que le M5Dial calcule lui-même (saut, pause, lecture)
-        expected = state and (state[1] + (time.monotonic() - state[2]) if state[0] else state[1])
-        if state is None or playing != state[0] or abs(pos - expected) > 3:
-            await dial.send(gb_line({"t": "musicstate", "state": "play" if playing else "pause", "position": int(pos)}))
-            state = (playing, pos, time.monotonic())
+        try:
+            media = await media_now(mgr)
+        except Exception as e:  # lecteur qui démarre ou se ferme : relu dans une seconde, le lien n'y est pour rien
+            log(f"Lecteur illisible : {e}")
+            media = None
+        if media:
+            new_info, playing, pos = media
+            if new_info != info:
+                await dial.send(gb_line({"t": "musicinfo", **new_info}))
+                info, state = new_info, None
+            # Position renvoyée seulement si elle s'écarte de ce que le M5Dial calcule lui-même (saut, pause, lecture)
+            expected = state and (state[1] + (time.monotonic() - state[2]) if state[0] else state[1])
+            if state is None or playing != state[0] or abs(pos - expected) > 3:
+                await dial.send(gb_line({"t": "musicstate", "state": "play" if playing else "pause", "position": int(pos)}))
+                state = (playing, pos, time.monotonic())
         if lis and tick % 2 == 0:
             now = await read_notifs(lis)
             for nid in now.keys() - known.keys():
@@ -170,18 +178,20 @@ async def serve(dial, mgr, lis):
 
 
 async def main():
-    mgr = await MediaManager.request_async()
-    lis = await notif_listener()
+    mgr = lis = None
     log(f"Recherche de « {NAME} » parmi les appareils Bluetooth appairés...")
     while True:
         try:
+            if mgr is None:  # dans la boucle : lancé avec Windows, ces services ne répondent pas toujours tout de suite
+                mgr = await MediaManager.request_async()
+                lis = await notif_listener()
             dial = await connect()
             if dial:
                 log("M5Dial connecté")
                 await serve(dial, mgr, lis)
                 log("M5Dial déconnecté")
-        except OSError as e:  # lien coupé pendant un échange (WinRT lève OSError)
-            log(f"Lien perdu : {e}")
+        except Exception as e:  # lien coupé pendant un échange, ou autre : sans fenêtre, un arrêt passerait inaperçu
+            log(f"Lien perdu : {type(e).__name__} {e}")
         await asyncio.sleep(RETRY_S)
 
 
