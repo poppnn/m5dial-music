@@ -1,13 +1,15 @@
-"""Capot amovible pour l'écran du M5Dial (V1.1) : il coiffe seulement la molette crantée et l'écran, et s'arrête sur
-la collerette fixe juste dessous (ou sur l'anneau du support). Garde l'écran sec (humidité, givre en hiver).
+"""Capot amovible pour l'écran du M5Dial (V1.1) monté dans le support de volant : il coiffe seulement la molette
+crantée et l'écran, et se pose sur l'anneau plat du support. Garde l'écran sec (humidité, givre en hiver).
 Génère hardware/capot_ecran.stl, en Python seul (pas de CAD ni de bibliothèque).
 
 Lancer :  python hardware/capot/capot.py
 
-Cotes du plan officiel M5Dial V1.1 (docs.m5stack.com) : molette tournante crantée Ø 51 (sommets des crans), 14,6 mm de
-haut au-dessus de la collerette fixe (5 mm). Le capot :
-- jupe Ø intérieur 51,4 sur 15,2 mm : toute la molette, 0,6 mm de jeu au-dessus, la vitre n'est jamais touchée ;
-- 8 bossages de 0,4 mm sur les crans, vers le bas de la jupe : il tient sans forcer ;
+Cotes du modèle officiel (Dial_v1.1.stl) et du plan (docs.m5stack.com) : molette crantée, légèrement conique, de Ø 49,4
+(devant) à Ø 50 (à sa base) ; face avant à 14,6 mm au-dessus de l'anneau du support. Le Ø 51 x 5 du plan est l'écrou de
+serrage, vissé derrière l'anneau. Le capot :
+- jupe Ø intérieur 50,6 sur 15,2 mm : toute la molette, 0,6 mm de jeu au-dessus, la vitre n'est jamais touchée ;
+- 3 bossages de 0,6 mm sur les crans, vers le bas de la jupe : entre eux la jupe plie un peu, il tient sans forcer
+  (avec 8 bossages elle ne plierait pas : il serait trop dur à enlever) ;
 - un rebord de 0,8 mm en haut et une languette de 5 mm pour l'enlever d'un doigt.
 Imprimé plateau sur le plateau d'impression (tel qu'exporté) : aucun support.
 """
@@ -15,18 +17,19 @@ import math
 import os
 import struct
 
-# shortcut: serrage réglé sur le plan (crans Ø 51), sans essai réel ; trop lâche : BUMP 0.5, trop dur : R_IN 25.8.
-R_IN = 25.7     # rayon intérieur de la jupe : crans Ø 51 + 0,2 de jeu
+# shortcut: serrage réglé sur le modèle officiel, sans essai réel ; trop lâche : BUMP 0.7, trop dur : BUMP 0.5.
+KNOB_R = 24.9   # rayon de la molette (sommets des crans) à la hauteur des bossages
+R_IN = 25.3     # rayon intérieur de la jupe : 0,3 de jeu à la base de la molette (rayon 24,98)
 WALL = 1.6      # épaisseur de la jupe
 LIP = 0.8       # rebord du plateau tout autour (prise pour l'ongle)
 TAB = 5.0       # languette en plus du rebord, d'un côté
 TAB_DEG = 18.0  # demi-largeur angulaire de la languette
 PLATE = 2.0     # épaisseur du plateau
-KNOB_H = 14.6   # hauteur de la molette au-dessus de la collerette (plan officiel)
-SKIRT = KNOB_H + 0.6  # jupe : la molette + 0,6 mm de jeu au-dessus de sa face avant
+KNOB_H = 14.6   # hauteur de la face avant au-dessus de l'anneau du support (plan officiel)
+SKIRT = KNOB_H + 0.6  # jupe : 0,6 mm de jeu au-dessus de la face avant
 CHAMFER = 0.6   # entrée chanfreinée de la jupe
-BUMPS = 8
-BUMP = 0.4      # saillie des bossages
+BUMPS = 3
+BUMP = 0.6      # saillie des bossages
 BUMP_DEG = 4.5  # demi-largeur angulaire d'un bossage (~4 mm de large)
 SEG = 360       # segments autour de l'axe
 
@@ -52,7 +55,7 @@ PROFILE = [
     lambda t: (R_OUT + LIP + tab(t), 0.0),
     lambda t: (R_OUT + LIP + tab(t), PLATE),
     lambda t: (R_OUT, PLATE),
-    lambda t: (R_OUT, z_end),                                # bord de la jupe, sur la collerette
+    lambda t: (R_OUT, z_end),                                # bord de la jupe, sur l'anneau du support
     lambda t: (R_IN + CHAMFER, z_end),
     lambda t: (R_IN, z_end - CHAMFER),
     lambda t: (R_IN, z_end - 2.0),
@@ -121,6 +124,8 @@ def write_stl(path, tris):
 
 if __name__ == "__main__":
     assert abs(bump(0) - BUMP) < 1e-9 and bump(180.0 / BUMPS) == 0 and abs(tab(0) - TAB) < 1e-9 and tab(90) == 0
+    assert 0.1 <= round(KNOB_R - (R_IN - BUMP), 6) <= 0.3, "les bossages doivent serrer la molette, sans la bloquer"
+    assert R_IN + CHAMFER > 22.8 and R_OUT < 29.9, "la jupe doit se poser sur le plat de l'anneau du support"
     tris, vol = build()
     check(tris)
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capot_ecran.stl")

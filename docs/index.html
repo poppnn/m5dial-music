@@ -179,23 +179,25 @@
     <p>Made for the <strong>GT2i PRO 70</strong> wheel, ref. <strong>MR-VOL003-NN-70</strong> (suede, black, Ø 350 mm, 70 mm dish): <a href="https://www.gt2i.com/fr/volants/73555-volant-gt2i-pro-70-peau-retournee-noirnoir-70mm-3661768522202.html">gt2i.com</a>. The M5Dial sits between the bottom and right spokes, one M5 screw in each spoke's hole nearest the hub.</p>
     <p><strong>Print</strong> (PETG or ASA, 4 perimeters, 30–40 % infill):</p>
     <ul>
+      <li><strong>First</strong>, the fit check: <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/support_volant_test.stl">support_volant_test.stl</a> ×1 (the two pads only), flat underside. The 30° slope of the spokes is estimated from a photo.</li>
       <li><a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/support_volant.stl">support_volant.stl</a> ×1, flat underside, supports from the bed under the M5Dial ring only</li>
       <li><a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/coque_batterie.stl">coque_batterie.stl</a> ×1 (LiPo battery shell), floor down, no supports; with it print <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/support_volant_lipo.stl">support_volant_lipo.stl</a> instead of support_volant.stl (bayonet at the tube foot)</li>
       <li><a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/couvercle_batterie.stl">couvercle_batterie.stl</a> ×1 (shell lid), lay it on its flat plate</li>
-      <li><strong>Or removable 16350 battery</strong> (instead of the shell and lid): <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/support_cartouche_16350.stl">support_cartouche_16350.stl</a> ×1 (holder, rises inside the tube: it hangs only 17 mm below the mount), floor down; per battery <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/cartouche_16350.stl">cartouche_16350.stl</a> bottom down, and <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/bouchon_cartouche_16350.stl">bouchon_cartouche_16350.stl</a>. Connection on top of the cell with 2 Dupont jumper ends: female ones clipped into the cartridge cradle, male ones clipped into the holder (wires straight up to the M5Dial); the jumper on the engraved “+” side is +; both cell wires come up a long open slot and the sliding cap hides them. A pen spring in the holder's back hole pushes the cartridge out when you pinch the two arm ends.</li>
+      <li><strong>Or removable 16350 battery</strong> (instead of the shell and lid): <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/support_cartouche_16350.stl">support_cartouche_16350.stl</a> ×1 (holder, rises inside the tube: it hangs only 18 mm below the mount), floor down; per battery <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/cartouche_16350.stl">cartouche_16350.stl</a> bottom down, and <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/bouchon_cartouche_16350.stl">bouchon_cartouche_16350.stl</a>. Connection on top of the cell with 2 Dupont jumper ends: female ones clipped into the cartridge cradle, male ones clipped into the holder (wires straight up to the M5Dial); the jumper on the engraved “+” side is +; both cell wires come up a long open slot and the sliding cap hides them. A pen spring in the holder's back hole pushes the cartridge out when you pinch the two arm ends.</li>
       <li>Charging dock (optional): <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/chargeur_cartouche_16350.stl">chargeur_cartouche_16350.stl</a> base down and <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/couvercle_chargeur_16350.stl">couvercle_chargeur_16350.stl</a> upside down; the charge board of a JNR puff (marked SIC C023-M22 V1.5) in the bay, display up and visible through the lid, its USB-C socket flush with the front (red + / black - wires to 2 male jumper ends, + on the “+” side, a spring in its back hole). Unsolder the puff sensor first so it can never heat.</li>
-      <li><a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/cache_ecrou.stl">cache_ecrou.stl</a> ×2 (low nut caps), flat base</li>
+      <li><a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/rondelle_m5x25.stl">rondelle_m5x25.stl</a> ×2 (Ø 25 washers, not needed if you have metal ones), flat</li>
+      <li><a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/cache_ecrou.stl">cache_ecrou.stl</a> ×2 (low nut caps), flat base, supports in the washer recess only. The caps are made for a 5 mm thick spoke: measure yours first</li>
       <li><a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/cache_factice.stl">cache_factice.stl</a> ×1 (dummy cap that clips into the left spoke's hole), peg on the bed, supports under the dome rim</li>
-      <li>Optional fit check first: <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/support_volant_test.stl">support_volant_test.stl</a> (the two pads only)</li>
+      <li>Optional: <a href="https://github.com/poppnn/m5dial-music/blob/main/hardware/capot_ecran.stl">capot_ecran.stl</a> ×1 (removable screen cover against damp and frost), top face on the bed, no supports</li>
     </ul>
-    <p><strong>Hardware</strong>: LiPo 103450 (50 × 34 × 10 mm); per spoke (bottom and right) an M5 × 16 hex screw, an M5 × 25 washer (printed or metal; the spoke hole is Ø 20) with a 1 mm M5 × 20 washer on top and an M5 nut. Or for the removable cartridge: a 16350 850 mAh cell per cartridge (from a JNR disposable puff) and 4 Dupont jumper ends (2 female, 2 male).</p>
+    <p><strong>Hardware</strong>: LiPo 103450 (50 × 34 × 10 mm); per spoke (bottom and right) an M5 × 16 hex screw, an M5 × 25 washer (2 mm at most; the spoke hole is Ø 20) with a 1 mm M5 × 20 washer on top and an M5 nut. Prefer a metal M5 × 25 washer for driving: the printed one slowly gives way in a hot car. Or for the removable cartridge: a 16350 850 mAh cell per cartridge (from a JNR disposable puff) and 4 Dupont jumper ends (2 female, 2 male).</p>
     <p><strong>Assembly</strong>:</p>
     <ol>
       <li>M5Dial into the ring from the top, clamp ring screwed on from underneath through the tube windows.</li>
       <li>Battery plugged in (check the polarity), slid into the shell, lead up through the slot, lid clipped on.</li>
       <li>Shell collar into the tube from underneath, then a 35° turn clockwise (seen from below) until it clicks.</li>
-      <li>Mount behind the two spokes, screw + washer + nut per spoke, nut caps pressed on, driver side; dummy cap clipped into the left spoke.</li>
-      <li>Turn the wheel lock to lock: nothing must touch the stalks.</li>
+      <li>Mount behind the two spokes. Per spoke: screw head in the hex pocket at the back, then on the driver side the Ø 25 washer against the spoke, the 1 mm M5 × 20 metal washer and the nut, tightened gently. Press the nut caps on; clip the dummy cap into the left spoke.</li>
+      <li>Turn the wheel lock to lock: nothing must touch the stalks. Tighten the nuts again after the first hot days.</li>
     </ol>
     <p class="muted">Print files also coming on MakerWorld. Other wheels: Fusion 360 scripts with editable dimensions in <a href="https://github.com/poppnn/m5dial-music/tree/main/hardware/fusion">hardware/fusion</a>.</p>
   </section>
@@ -210,7 +212,8 @@
   <section>
     <h2><span class="n">8</span>Roadmap</h2>
     <ul>
-      <li><strong>Done</strong>: the mount, battery shell, lid, nut caps and dummy cap are printed and fitted on the wheel; v1.2.0 released with the new interface.</li>
+      <li><strong>Done</strong>: the mount, battery shell, lid, nut caps and dummy cap were printed and fitted on the previous wheel (OMP); v1.2.0 released with the new interface.</li>
+      <li>Print and test the GT2i PRO 70 version: test part, mount, washers, caps, screen cover.</li>
       <li>Check the Android firmware with Gadgetbridge and the Windows firmware with the PC app.</li>
       <li>Try the headlights relay in the car with the Flipper codes.</li>
       <li>Publish the print files on MakerWorld.</li>

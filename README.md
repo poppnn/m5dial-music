@@ -203,24 +203,25 @@ The print files will also be on **MakerWorld** (link coming).
 
 | File | Qty | On the bed | Supports |
 |---|---|---|---|
+| [`support_volant_test.stl`](hardware/support_volant_test.stl) | 1, **print it first** | flat underside | none |
 | [`support_volant.stl`](hardware/support_volant.stl) | 1 | flat underside (as exported) | only from the bed under the M5Dial ring |
 | [`coque_batterie.stl`](hardware/coque_batterie.stl) | 1 | floor down (as exported) | none (the top bridges 38 mm) |
 | [`support_volant_lipo.stl`](hardware/support_volant_lipo.stl) | **with the LiPo shell** | instead of `support_volant.stl` (bayonet at the tube foot) | same as the mount |
 | [`couvercle_batterie.stl`](hardware/couvercle_batterie.stl) | 1 | **lay it on its flat plate** | none |
 | **Or, removable 16350 battery:** | | | |
-| [`support_cartouche_16350.stl`](hardware/support_cartouche_16350.stl) | 1 | floor down (as exported), **instead of the shell and lid**, with `support_volant.stl` | none (the top bridges 27 mm) |
+| [`support_cartouche_16350.stl`](hardware/support_cartouche_16350.stl) | 1 | floor down (as exported), **instead of the shell and lid**, with `support_volant.stl` | none (the top bridges 29 mm) |
 | [`cartouche_16350.stl`](hardware/cartouche_16350.stl) | 1 per battery | bottom down (as exported) | none |
 | [`bouchon_cartouche_16350.stl`](hardware/bouchon_cartouche_16350.stl) | 1 per battery | end plate on the bed (plug and cover up) | none |
 | [`chargeur_cartouche_16350.stl`](hardware/chargeur_cartouche_16350.stl) | optional | charging dock, base plate down (as exported) | none |
 | [`couvercle_chargeur_16350.stl`](hardware/couvercle_chargeur_16350.stl) | with the dock | **upside down** (plate on the bed, lip up) | none |
-| [`rondelle_m5x25.stl`](hardware/rondelle_m5x25.stl) | 2 | flat (as exported) | none |
-| [`cache_ecrou.stl`](hardware/cache_ecrou.stl) | 2 | flat base | none |
+| [`rondelle_m5x25.stl`](hardware/rondelle_m5x25.stl) | 2, unless you have metal ones | flat (as exported) | none |
+| [`cache_ecrou.stl`](hardware/cache_ecrou.stl) | 2 | flat base | from the bed, in the washer recess only (not in the nut socket) |
 | [`cache_factice.stl`](hardware/cache_factice.stl) | 1 | peg on the bed | under the dome rim |
-| [`support_volant_test.stl`](hardware/support_volant_test.stl) | optional | flat underside | none |
 | [`capot_ecran.stl`](hardware/capot_ecran.stl) | optional | top face on the bed (as exported) | none |
 
 PETG or ASA (PLA softens in a car in the sun), 4 perimeters, 30–40 % infill for the mount, 3 perimeters for the
-other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit on the wheel before the full print.
+other parts. The test part (two pads joined by a bar, ~17 cm³) checks the fit on the wheel before the full print: the
+30° slope of the spokes is an estimate. Before printing the caps, measure the spoke thickness too (see Design notes).
 
 ### Hardware
 
@@ -235,7 +236,9 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   "188 %" display on top, red + / black - battery wires), 2 more male Dupont jumper ends and 3 M1.4 × 4-5 mm
   self-tapping screws. It charges the same
   cell it came with. **Make sure it can't heat**: unsolder the puff sensor (or its heater wires) before use.
-- Per spoke (bottom and right): **M5 × 16 hex screw**, **M5 × 25 washer** (printed `rondelle_m5x25.stl` or metal; the spoke hole is Ø 20, an M5 × 20 washer drops into it) with a 1 mm **M5 × 20 washer** on top, **M5 nut**.
+- Per spoke (bottom and right): **M5 × 16 hex screw**, **M5 × 25 washer** (2 mm thick at most; the spoke hole is Ø 20, an M5 × 20 washer drops into it) with a 1 mm **M5 × 20 washer** on top, **M5 nut**.
+  Prefer a **metal** M5 × 25 washer for driving: all the clamping force goes through it, and the printed one
+  (`rondelle_m5x25.stl`) slowly gives way in a hot car.
 
 ### Assembly
 
@@ -266,11 +269,15 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
      on (the display shows through its window). Slide the cartridge in like in the car.
 4. Push the shell's (or holder's) round collar into the tube from underneath (3 lugs into 3 notches) and **turn it
    35° clockwise as seen from below** until it clicks.
-5. Fit the mount behind the bottom and right spokes, one screw per spoke through the hole nearest the hub with the Ø 25
-   washer, nut and screw head on either side (the hex pocket at the back of the pad holds a nut or a screw head),
-   then press a **nut cap** onto each nut on the driver side, and clip the **dummy cap** into the left spoke's
-   hole (nothing is fixed there; the three spokes look alike).
-6. Before driving: turn the wheel lock to lock and check that nothing touches the stalks.
+5. Fit the mount behind the bottom and right spokes, one screw per spoke through the hole nearest the hub: screw head
+   in the hex pocket at the back of the pad, then on the driver side the Ø 25 washer against the spoke, the 1 mm
+   M5 × 20 metal washer and the nut. Tighten gently (about 1 N·m: there is plastic under the screw head), then press a
+   **nut cap** onto each nut, and clip the **dummy cap** into the left spoke's hole (nothing is fixed there; the
+   three spokes look alike).
+6. Before driving: turn the wheel lock to lock and check that nothing touches the stalks. After the first hot days, pull
+   the nut caps off and tighten the nuts again.
+7. Parked in winter: push the optional **screen cover** over the knob, open end first, until it rests on the mount's
+   ring; pull it off by its tab. It grips the knob, so the knob may turn a little.
 
 ### Design notes
 
@@ -279,11 +286,15 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   are one body. The low end of each slope is the first layer (`PAD_MIN` 0.2 mm): the part is 30.7 mm tall.
 - Pads from the GT2i front photo (scale: the 6 × 70 bolt circle): both holes **64.6 mm from the hub centre**, the
   right spoke 15.5° above horizontal (105.5° from the bottom one), spokes 46 mm wide at the hole, ~6° taper per side.
-  The **30° slope is estimated** from the 70 mm dish (40° measured on the 95 mm OMP): print the test part first
-  (`TEST_FIT` 1) and set `R_TILT` / `B_TILT` to what you measure. Spoke thickness assumed 5 mm.
+  The **30° slope is estimated** (the round holes look oval on the photo: 28 to 32°): print the test part first
+  (`TEST_FIT` 1) and set `R_TILT` / `B_TILT` to what you measure. A 1 mm gap at one end of a 24 mm pad is 2.4° (gap at the
+  rim end: the spoke is steeper than 30°; at the hub end: less steep).
+- **Spoke thickness assumed 5 mm**, not measured on the GT2i: it only matters for the caps, which fit 4.6 to 5.2 mm.
+  Otherwise set `SPOKE_T` in the CacheEcrou script and export them again; it refuses a screw that is too long or too
+  short for that spoke (then change `SCREW_L`, and the screw).
 - **M5Dial** centre 65.2 mm right of and 49.6 mm below the hub centre (on the bisector of the two spokes, 82 mm
   from the hub as before, so the horn button keeps its room), 27.2 mm above the part's underside
-  (`DIAL_RISE`): its body goes through a flat 3.5 mm ring (Ø 45.6, 6 crush ribs), its clamp ring (Ø 49.8 × 12.6)
+  (`DIAL_RISE`): its body goes through a flat 3.5 mm ring (Ø 45.6, 6 crush ribs), its clamp ring (Ø 51 × 5)
   goes on from underneath through the Ø 52.8 bore. The ring sits on a 3.5 mm tube with 3 arched windows (up to
   the ring) between 3 narrow pillars, kept clear of where the pads meet the tube; USB-C and the battery lead go
   through them.
@@ -292,17 +303,16 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   lid with 2 flexible tabs; vent slots in the floor, the sides and the top (into the tube). Remove the shell to
   reach the M5Dial clamp ring. Parameters `BAT_L`, `BAT_W`, `BAT_T`, `SHELL_WALL`, `BAT_ROT`, `BAT_TWIST`.
 - **16350 cartridge** (`BAT_TYPE` = 1; 0 = LiPo shell): same bayonet as the shell, but the holder rises **inside
-  the tube**, up to `BAT_GAP` (5 mm) under the M5Dial's lowest point, its clamp ring (bottom 14.6 mm above the
-  mount's underside, from the official [Dial.stl](https://github.com/m5stack/M5_Hardware/tree/master/Products/K130_Dial/Structures)
-  model and `CLAMP_H` 12.6). It hangs only **18 mm** below the mount (the LiPo shell: 14.2, the first cartridge:
+  the tube**, 3.4 mm under the M5Dial's lowest point, its connector feet (17.7 mm behind the ring's top face, from the
+  official drawing; `CLAMP_H` and `BAT_GAP` set this height). It hangs only **18 mm** below the mount (the LiPo shell: 14.2, the first cartridge:
   27). For that the holder is centred with rounded corners (it turns inside the Ø 52.8 bore for the quarter turn),
   the bayonet crown is level with its top, the lug entry notches start at the tube foot, and a notch in the tube
   foot lets the end of the cartridge out on the rim side (pinch the arms below the mount). So this mount
   (`support_volant.stl`) only takes the cartridge holder; the LiPo shell goes with `support_volant_lipo.stl`.
   The connection rides **on top of the cell**: 2 Dupont jumper ends side by side (2.54 mm pitch, 14 mm housings),
   male ones in a block of the holder right under the M5Dial (wires straight up), female ones in a cradle on the
-  cartridge (sockets recessed behind a 0.6 mm lip: no exposed live contact in a pocket). Holder 42.8 × 30.3 ×
-  27.0 mm; cartridge 47.2 + 1.6 mm cap, 26.5 mm wide with its arms, cell in a Ø 16.9 bore, its first 17.5 mm
+  cartridge (sockets recessed behind a 0.6 mm lip: no exposed live contact in a pocket). Holder 42.8 × 32.5 ×
+  27.6 mm; cartridge 47.2 + 1.6 mm cap, 28.7 mm wide with its arms, cell in a Ø 16.9 bore, its first 17.5 mm
   lowered under the holder block, 4 mm rounds underneath and 1 mm on top (cap to match). Two flexible side arms
   (1.5 mm, 26 mm long) click 0.9 mm hooks into **blind pockets** of the holder walls (the wall stays closed outside,
   the hook bears on a solid 2.5 mm edge); the pocket edge sits exactly on the hook's slightly undercut face, so the
@@ -326,12 +336,17 @@ other parts. The test part (two pads joined by a bar, ~20 cm³) checks the fit o
   above the tab and holds it down.
 - **Washers**: Ø 25 × 2 mm, Ø 5.5 hole, against the spoke, then a 1 mm metal M5 × 20 washer and the nut.
   **Nut caps**: low dome Ø 28.8 × 10 mm pushed onto the nut (hex socket 8.1 mm across flats) over both washers
-  (recess Ø 25.6 × 3.3); an M5 × 16 screw ends inside it. **Dummy cap**: the same dome, same size, with a peg split into 4 fingers that clips into the Ø 20 hole
-  (hook 0.3 mm under the 5 mm spoke). Source
+  (stepped recess: Ø 25.6 × 2.3, then Ø 20.8 up to 3.3); an M5 × 16 screw ends inside it. **Dummy cap**: the same dome,
+  same size, with a peg split into 4 fingers that clips into the Ø 20 hole (hook 0.3 mm under the 5 mm spoke). Source
   [`hardware/fusion/CacheEcrou`](hardware/fusion/CacheEcrou): `NUT_AF` 8.0 if too loose, 8.2 if too tight.
+- **Screen cover** (optional, keeps damp and frost off the screen): covers the knob and the screen only, Ø 55.4 × 17.2 mm
+  plus a 5 mm tab. It rests on the mount's flat ring, 0.6 mm above the glass; 3 bumps grip the Ø 50 knob. Not tried yet:
+  `BUMP` 0.7 if too loose, 0.5 if too tight, in [`hardware/capot/capot.py`](hardware/capot/capot.py) (plain Python: run it to
+  rebuild the STL).
 - **Source model**: Fusion 360 script [`hardware/fusion/SupportVolant`](hardware/fusion/SupportVolant). Utilities ›
   Add-Ins › Scripts › "+" › pick the folder › Run. Dimensions are user parameters (Modify › Change Parameters);
-  run the script again, then export the STLs. `TEST_FIT` = 1 builds the test part, 0 the full mount.
+  run the script again, then export the STLs. `TEST_FIT` = 1 builds the test part, 0 the full mount. **Start from a new
+  design** when you change wheels: a document made for another wheel keeps its old dimensions.
 
 ## Build
 
@@ -344,10 +359,13 @@ pio run -d headlights -t upload  # headlights relay (ESP32-C3)
 
 To do next (owner's list):
 
-- [x] Print the new mount, battery shell and lid; bayonet and lid clicks, 38 mm bridge of the shell top, thin low
+- [ ] **GT2i PRO 70**: print the test part, check the 30° slope, measure the spoke thickness.
+- [ ] **GT2i PRO 70**: print and fit the mount, washers and caps, then check the stalks lock to lock.
+- [ ] Try the screen cover on the knob.
+- [x] OMP wheel: print the new mount, battery shell and lid; bayonet and lid clicks, 38 mm bridge of the shell top, thin low
       end of the pads: all fine.
-- [x] Mount it on the wheel, lock to lock: the stalks and the bottom spoke are clear.
-- [x] Print the flatter nut caps and the dummy cap.
+- [x] OMP wheel: mount it, lock to lock: the stalks and the bottom spoke are clear.
+- [x] OMP wheel: print the flatter nut caps and the dummy cap.
 - [x] Release **v1.2.0** (three firmwares, M5Dial Fluid interface).
 - [ ] Test the **Android** firmware with Gadgetbridge (does it accept "Bangle.js M5Dial", track info, notifications,
       calls).

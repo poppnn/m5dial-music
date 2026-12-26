@@ -2,11 +2,12 @@
 Source de hardware/rondelle_m5x25.stl, hardware/cache_ecrou.stl et hardware/cache_factice.stl.
 
 - Rondelle M5 x 25 (x2) : Ø 25 x 2 mm, trou Ø 5,5, entre la branche et l'écrou (le trou de Ø 20 de la branche
-  laisserait passer une rondelle M5 x 20). Une rondelle métal M5 x 25 (1,5 à 2 mm) va aussi.
-  Imprimée à plat, sans support.
+  laisserait passer une rondelle M5 x 20). Une rondelle métal M5 x 25 (1,5 à 2 mm) va aussi, et vaut mieux pour
+  rouler : tout le serrage passe par elle, et le plastique flue dans une voiture chaude. Imprimée à plat, sans support.
 - Cache d'écrou (x2) : dôme bas Ø 28,8 x 10, base plate posée sur la face de la branche, emboîté serré sur l'écrou M5
-  (empreinte hexagonale), par-dessus les rondelles (lamage Ø 25,6 x 3,3 : rondelle imprimée M5 x 25 de 2 mm, puis
-  rondelle métal M5 x 20 de 1 mm). Vis M5 x 16 : son bout entre dans le trou central. Imprimé base sur le plateau, sans support.
+  (empreinte hexagonale), par-dessus les rondelles (lamage à deux étages : Ø 25,6 x 2,3 pour la M5 x 25 de 2 mm au plus,
+  puis Ø 20,8 jusqu'à 3,3 pour la métal M5 x 20 de 1 mm). Vis M5 x 16 : son bout entre dans le trou central. Imprimé
+  base sur le plateau, supports dans le lamage seulement (l'entrée de l'empreinte commence dans le vide).
 - Cache factice (x1) : même dôme, même taille, plein, avec un téton fendu en 4 qui se clipse dans le trou (Ø 20) de
   la branche de gauche, où rien n'est fixé : les trois branches se ressemblent. Imprimé téton sur le plateau, avec
   des supports sous le bord du dôme.
@@ -26,13 +27,16 @@ H = 10.0           # hauteur totale du dôme : 2 rondelles, l'écrou, 1 mm de vi
 H_SKIRT = 1.5      # bord droit au pied du dôme avant l'arrondi
 WASHER_D = 25.6    # lamage : rondelle M5 x 25 (+ jeu)
 WASHER_OD, WASHER_ID, WASHER_H = 25.0, 5.5, 2.0  # rondelle imprimée
-WASHER_T = 3.3     # rondelle imprimée 2 + rondelle métal M5 x 20 (1) par-dessus + jeu
+WASHER_T1 = 2.3    # premier étage du lamage : rondelle M5 x 25 (2) + jeu
+WASHER_D2 = 20.8   # second étage : rondelle métal M5 x 20 (+ jeu)
+WASHER_T = 3.3     # fond du second étage : les deux rondelles (2 + 1) + jeu
 NUT_AF = 8.1       # écrou M5 = 8,0 sur plats : 8,1 = serré une fois imprimé (8,0 si trop lâche, 8,2 si trop dur)
-NUT_T = 4.2        # écrou M5 = 4 mm
+NUT_T = 4.9        # écrou M5 : 4 mm (DIN 934) à 4,7 (ISO 4032), + jeu
 SCREW_D = 5.6      # bout de la vis M5 qui dépasse de l'écrou
 SCREW_TOP = 8.8    # 1,2 mm de plastique au sommet (vis M5 x 16 : 1 mm au-dessus de l'écrou)
 HOLE_D = 20.0      # trou de la branche le plus proche du moyeu (cache factice)
-SPOKE_T = 5.0      # épaisseur de la branche
+SPOKE_T = 5.0      # épaisseur de la branche : SUPPOSÉE (celle de l'OMP), à mesurer sur le GT2i avant d'imprimer les caches
+SCREW_L, PAD_FLOOR = 16.0, 3.0  # vis M5 x 16 ; plastique sous sa tête (NUT_FLOOR du support)
 PEG_WALL, BARB = 1.2, 0.5  # téton du cache factice : paroi des 4 doigts, saillie du crochet sous la branche
 PEG_GAP, PEG_ROOT = 1.0, 3.0  # gorge autour des doigts et profondeur dans le dôme : doigts plus longs, plus souples
 
@@ -49,7 +53,13 @@ def dome_x(z):
 # Parois minimales (mm) : autour de l'écrou, du bout de vis et du lamage ; doigts du téton assez souples
 assert dome_x(WASHER_T + NUT_T) - NUT_AF / math.sqrt(3) > 1.5
 assert dome_x(SCREW_TOP) - SCREW_D / 2 > 1.5 and round(H - SCREW_TOP, 6) >= 1.2
-assert round(R - WASHER_D / 2, 6) >= 1.6 and WASHER_T > WASHER_H
+# Lamage : la paroi est la plus mince en haut de chaque étage, là où le dôme se referme
+assert dome_x(WASHER_T1) - WASHER_D / 2 > 1.0 and dome_x(WASHER_T) - WASHER_D2 / 2 > 1.0 and WASHER_T1 > WASHER_H
+# Bout de la vis au-dessus de la branche : sous le fond de son trou (+ 0,35 de tolérance de longueur), sinon le cache ne
+# se pose pas à plat ; et au moins à 0,5 mm du haut de l'écrou (rondelles 3 + écrou 4), sinon il n'est pas assez pris
+SCREW_TIP = SCREW_L - PAD_FLOOR - SPOKE_T
+assert SCREW_TIP + 0.35 <= SCREW_TOP, "vis trop longue pour cette branche : prendre une vis plus courte (SCREW_L)"
+assert SCREW_TIP >= 6.5, "vis trop courte pour cette branche : prendre une vis plus longue (SCREW_L)"
 # Doigts imprimés debout : ils plient à travers les couches, le point faible du PLA -> déformation < 1 %.
 # Flèche = ce que le crochet dépasse du trou ; longueur = racine (dans le dôme) -> sommet du crochet.
 PEG_RO = HOLE_D / 2 - 0.2
@@ -116,7 +126,8 @@ def cut(comp, body, curve_fn, z0, h):
 def build(comp):
     """Cache d'écrou en (0, 0), cache factice en (35, 0), rondelle en (-35, 0). Renvoie les trois corps."""
     nut = dome(comp, 0, "Cache ecrou M5")
-    cut(comp, nut, lambda k: k.sketchCurves.sketchCircles.addByCenterRadius(p3(0, 0), WASHER_D / 20), 0, WASHER_T)
+    cut(comp, nut, lambda k: k.sketchCurves.sketchCircles.addByCenterRadius(p3(0, 0), WASHER_D / 20), 0, WASHER_T1)
+    cut(comp, nut, lambda k: k.sketchCurves.sketchCircles.addByCenterRadius(p3(0, 0), WASHER_D2 / 20), 0, WASHER_T)
     rh = NUT_AF / math.sqrt(3)
 
     def hexagon(k):

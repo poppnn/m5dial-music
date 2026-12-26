@@ -4,18 +4,19 @@ Source de hardware/support_volant.stl. Fixé par une vis M5 + écrou + rondelle 
 Lancer : Utilitaires > Compléments > Scripts > "+" > dossier SupportVolant > Exécuter.
 Au premier lancement, les cotes sont créées en paramètres utilisateur (Modifier > Changer les paramètres).
 Pour appliquer de nouvelles cotes : modifie-les là, puis relance le script (il remplace le groupe de timeline).
+Pour un autre volant (OMP -> GT2i), pars d'un nouveau document : un document existant garde ses anciennes cotes.
 
 Une seule pièce, imprimée telle quelle (une seule face posée sur le plateau), supports seulement sous l'anneau rehaussé :
-- Plaque fine d'un seul contour convexe entre les deux pattes et le tube, ouverte sous le M5Dial (le collier se met
-  par-dessous). Elle affleure le bout bas des coins (PAD_MIN = ARM_T), coupés à la verticale côté moyeu.
-- Le M5Dial (rapproché du moyeu, à 3-4 mm des pattes) est rehaussé de DIAL_RISE et se fixe comme sur un panneau :
-  anneau plat de 3,5 mm (6 nervures d'écrasement), serré dessous par son collier (Ø 49,8 x 12,6). Sous l'anneau,
-  rien dans le rayon du collier. Il est porté par un tube plein percé de 2 fenêtres en arche entre 3 piliers de 60°
-  (dans l'axe des bras et côté jante) : doigts pour tenir le collier, USB-C (au dos du M5Dial), câble de batterie.
+- Chaque patte est un coin sous sa branche, prolongé avec la même pente jusque dans la paroi du tube. Pas de plaque entre
+  les deux, sauf sur la pièce d'essai (TEST_FIT).
+- Le M5Dial est rehaussé de DIAL_RISE et se fixe comme sur un panneau : anneau plat de 3,5 mm (6 nervures
+  d'écrasement), serré dessous par son écrou (Ø 51 x 5). Sous l'anneau, rien dans le rayon de l'écrou. Il est porté par
+  un tube plein percé de 3 fenêtres en arche entre 3 piliers (dans l'axe des pattes et côté jante) : doigts pour
+  tenir l'écrou, USB-C (au dos du M5Dial), câble de batterie.
 - Chaque patte se pose sous sa branche, sans paroi, crochet ni téton : la pièce se pose d'un seul geste sur les
   deux branches. Une vis M5 passe
-  par le grand trou (Ø 20 sur le GT2i, rondelle M5 x 25 côté conducteur) et la patte ; l'écrou se loge dans une empreinte
-  hexagonale au dos.
+  par le grand trou (Ø 20 sur le GT2i, rondelle M5 x 25 côté conducteur) et la patte ; sa tête se loge dans une empreinte
+  hexagonale au dos, l'écrou est côté conducteur.
 
 Repère : X droite, Y haut (vue de face), Z vers le conducteur, origine = centre du moyeu,
 Z = 0 = face arrière des branches au niveau des trous.
@@ -41,7 +42,7 @@ PARAMS = [
     ("R_X", 62.3, "mm", "Trou de la branche droite le plus proche du moyeu, X (centre du moyeu = 0)"),
     ("R_Y", 17.3, "mm", "Trou de la branche droite, Y"),
     ("R_RADIAL", 15.5, "deg", "Direction de la branche droite (photo : 15,5° au-dessus de l'horizontale)"),
-    ("R_TILT", 30.0, "deg", "ESTIMÉ : pente de la branche droite (40° sur l'OMP dish 95, ramené à la profondeur 70) ; vérifier avec TEST_FIT"),
+    ("R_TILT", 30.0, "deg", "ESTIMÉ : pente de la branche droite (28 à 32° d'après l'ovale des trous sur la photo) ; vérifier avec TEST_FIT"),
     ("R_DZ", 0.0, "mm", "Profondeur du trou droit par rapport au trou bas (même distance du moyeu : 0)"),
     ("R_SPOKE_W", 46.0, "mm", "Largeur de la branche droite au trou (photo)"),
     ("R_TAPER", 6.0, "deg", "Évasement de la branche droite, par côté (plus large vers le moyeu, photo ~6°)"),
@@ -52,10 +53,9 @@ PARAMS = [
     ("B_DZ", 0.0, "mm", "Profondeur du trou bas (référence)"),
     ("B_SPOKE_W", 46.0, "mm", "Largeur de la branche du bas au trou (photo)"),
     ("B_TAPER", 6.0, "deg", "Évasement de la branche du bas, par côté (plus large vers le moyeu)"),
-    ("SPOKE_T", 5.0, "mm", "Épaisseur de la branche (OMP mesurée : 5 mm ; GT2i non donnée, supposée pareille)"),
     ("SCREW_D", 5.5, "mm", "Passage de la vis M5 dans la patte"),
-    ("NUT_AF", 8.4, "mm", "Empreinte d'écrou M5 : sur plats (écrou 8 + jeu)"),
-    ("NUT_FLOOR", 3.0, "mm", "Plastique entre la branche et l'écrou"),
+    ("NUT_AF", 8.4, "mm", "Empreinte de la tête de vis M5 : sur plats (8 + jeu)"),
+    ("NUT_FLOOR", 3.0, "mm", "Plastique entre la branche et la tête de vis (PAD_FLOOR dans CacheEcrou.py)"),
     ("PAD_L", 24.0, "mm", "Patte : longueur le long de la branche"),
     ("PAD_MIN", 0.2, "mm", "Patte : épaisseur au bas de la pente (0,2 = première couche : pièce la plus basse possible)"),
     ("ARM_T", 6.0, "mm", "Pièce d'essai : épaisseur de la plaque qui relie les deux pattes"),
@@ -64,11 +64,11 @@ PARAMS = [
     ("BODY_D", 45.0, "mm", "MESURER : Ø du corps du M5Dial derrière la collerette (découpe recommandée Ø45)"),
     ("CRUSH", 0.5, "mm", "Serrage (sur le Ø) des nervures sur le corps du M5Dial"),
     ("RING_T", 3.5, "mm", "Hauteur de l'anneau (le corps du M5Dial et son USB-C ressortent dessous)"),
-    ("DIAL_RISE", 27.2, "mm", "Rehausse du M5Dial au-dessus du dessous du support (27,2 : même hauteur sur le volant qu'avec PAD_MIN 6)"),
-    ("CLAMP_D", 49.8, "mm", "Ø extérieur du collier de serrage du M5Dial (STL Dial_v1.1 : 49,8, 12,6 de haut)"),
-    ("CLAMP_GAP", 1.5, "mm", "Jeu radial autour du collier (il doit tourner librement sous l'anneau)"),
-    ("CLAMP_H", 12.6, "mm", "Hauteur du collier de serrage du M5Dial (modèle officiel Dial.stl : 12,57) : point le plus bas du M5Dial"),
-    ("BAT_GAP", 5.0, "mm", "Cartouche : espace entre le haut du support de batterie (remonté dans le tube) et le collier du M5Dial"),
+    ("DIAL_RISE", 27.2, "mm", "Rehausse du M5Dial au-dessus du dessous du support"),
+    ("CLAMP_D", 49.8, "mm", "Avec CLAMP_GAP, donne l'alésage Ø 52,8 sous l'anneau : l'écrou de serrage du M5Dial (Ø 51 x 5) y passe. Ne pas changer : coque et support de cartouche s'y emboîtent"),
+    ("CLAMP_GAP", 1.5, "mm", "Voir CLAMP_D (jeu réel autour de l'écrou : 0,9)"),
+    ("CLAMP_H", 12.6, "mm", "Repère sous l'anneau pour placer le support de cartouche (le M5Dial descend en fait à 14,2 : pieds du connecteur)"),
+    ("BAT_GAP", 5.0, "mm", "Cartouche : espace entre le haut du support de batterie (remonté dans le tube) et CLAMP_H (3,4 mm réels sous le M5Dial)"),
     ("TUBE_WALL", 3.5, "mm", "Épaisseur du tube qui porte l'anneau rehaussé (et la gorge de la baïonnette de la batterie)"),
     ("LEG_ANG", 36.0, "deg", "Largeur angulaire des 3 piliers du tube (entre eux : grandes fenêtres pour serrer le collier)"),
     ("BAT_TYPE", 1, "", "Batterie : 0 = LiPo 103450 dans la coque à couvercle, 1 = cartouche 16350 amovible à clip"),
@@ -86,7 +86,8 @@ OBSOLETE = ["WALL", "FLOOR", "CUP_H", "NOTCH_W", "NOTCH_ANGLE", "RIBS", "RIB", "
             "CASE_WALL", "BAT_X", "BAT_Y",  # ancien logement / plateau batterie
             "ARM_W", "ARM_ROOT_W",  # anciens bras (remplacés par une plaque d'un seul contour)
             "PEG_D", "CLIP_LIP", "CLIP_LIP_T", "WIN_ANG", "CLIP_WALL", "CLIP_GAP",  # anciens téton, crochets, parois
-            "ENV_HOLDER", "IMU_HOLDER"]  # anciens logements des capteurs (fixés à la main, câbles Grove)
+            "ENV_HOLDER", "IMU_HOLDER",  # anciens logements des capteurs (fixés à la main, câbles Grove)
+            "SPOKE_T"]  # jamais utilisée ici : l'épaisseur de la branche ne compte que dans CacheEcrou.py
 
 NEW = adsk.fusion.FeatureOperations.NewBodyFeatureOperation
 JOIN = adsk.fusion.FeatureOperations.JoinFeatureOperation
@@ -777,7 +778,7 @@ def build(comp, P):
     r_clr = P["CLAMP_D"] / 2 + P["CLAMP_GAP"]  # vide sous l'anneau rehaussé : le collier s'y visse
     r_base = r_clr + P["TUBE_WALL"] if raised else r_out
     # Baïonnette : au pied du tube pour la coque LiPo ; pour la cartouche, le support remonte dans le tube jusqu'à
-    # BAT_GAP sous le collier du M5Dial (son point le plus bas, CLAMP_H sous l'anneau) : il pend d'autant moins.
+    # BAT_GAP sous CLAMP_H : il pend d'autant moins.
     up = P["BAT_TYPE"] >= 0.5 and raised and not test
     z_cr = max(z_b, z_ring - P["CLAMP_H"] - P["BAT_GAP"] - BOSS_H) if up else z_b  # bas de la couronne
     z_win = z_cr + GROOVE_Z1 + 1.2  # bas des fenêtres du tube, au-dessus de la gorge de la baïonnette
@@ -905,7 +906,7 @@ def build(comp, P):
     # Pas de parois de guidage (retirées après essai) : la vis seule positionne la patte.
     for k in ("R", "B"):
         x, y, rad, til, dz = (P[k + "_X"], P[k + "_Y"], P[k + "_RADIAL"], P[k + "_TILT"], P[k + "_DZ"])
-        # Vis M5 par le trou de la branche (rondelle large côté conducteur), écrou dans une empreinte au dos
+        # Vis M5 par le trou de la branche (rondelles et écrou côté conducteur), sa tête dans une empreinte au dos
         hole = b.solid(b.circles([(x, y)], P["SCREW_D"] / 2), -40, 41)
         rh = P["NUT_AF"] / math.sqrt(3)
         nut = b.solid(b.poly([(x + rh * math.cos(math.radians(rad + 60 * j)), y + rh * math.sin(math.radians(rad + 60 * j)))

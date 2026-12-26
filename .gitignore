@@ -1,3 +1,4 @@
 .pio/
 .claude/
 docs/*.bin
+/*.bin
